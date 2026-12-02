@@ -3,11 +3,12 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.32';
+var PK_VER='6.0.33';
 /*PK_NOTICE_BEGIN
-v6.0.32 更新：
+v6.0.33 更新：
 · 图鉴的形态跳转修正：鬃岩狼人（黑夜／黄昏）、洗翠形态、雌性形态等不再都打开基础形态
 · 进化链里的形态分支、队伍/盒子卡片的「图鉴」按钮，点进去落在对应的形态上
+· 野蛮鲈鱼（白条纹）的进化提示补进形态识别
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5400,7 +5401,7 @@ function evoNoMeta(no,img,cond){
   }
   /* 图片提示里的形态词（midnight745 / rapidstrike892 / sandy413…） */
   var ha=hint.match(/^([a-z][a-z_]*?)\d+/);
-  var alias={own:'黄昏',west:'西海',east:'东海'};
+  var alias={own:'黄昏',west:'西海',east:'东海',bs:'白条纹'};
   var aw=ha?alias[ha[1].replace(/_+$/,'')]:'';
   if(aw){for(i=0;i<list.length;i++){if(String(list[i].name||'').indexOf(aw)>=0)return list[i];}}
   var mi=pkmFormHintIdx(list,hint);
