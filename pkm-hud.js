@@ -3,10 +3,11 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.41';
+var PK_VER='6.0.42';
 /*PK_NOTICE_BEGIN
-v6.0.41 更新：
-· 宝可梦详情：基础形态不再显示成「普通」，改为显示默认形态名；切换形态时顶部名字跟随当前形态
+v6.0.42 更新：
+· 宝可梦详情：基础形态显示默认形态名，切换形态时顶部名字跟随
+· 修复形态叫声映射异步返回时可能串改其他弹窗标题的问题
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5379,6 +5380,7 @@ function updatePkmStatsNow(){
 }
 function renderPkmForm(idx){
   var d=curPkm;if(!d)return;
+  if(!document.getElementById('pkm-body')||(overlay&&overlay.classList&&!overlay.classList.contains('open')))return;
   curPkmForm=idx;
   pkmFormSeq++;
   var list=curPkmForms&&curPkmForms.length?curPkmForms:d.forms;
