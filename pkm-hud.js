@@ -3,10 +3,11 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.31';
+var PK_VER='6.0.32';
 /*PK_NOTICE_BEGIN
-v6.0.31 更新：
-· 特性「特级」补进数据（超级米立龙三个姿势的特性）
+v6.0.32 更新：
+· 图鉴的形态跳转修正：鬃岩狼人（黑夜／黄昏）、洗翠形态、雌性形态等不再都打开基础形态
+· 进化链里的形态分支、队伍/盒子卡片的「图鉴」按钮，点进去落在对应的形态上
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -3301,13 +3302,49 @@ try{var _psrc=localStorage.getItem('pk_source');pkmSource=(_psrc==='showdown')?'
     else if(/[ZzＺ]$/.test(t)){form='-mega-z';t=t.replace(/[ZzＺ]$/,'');}
   }
   if(!form){
-    var keys=[['黄昏之鬃','-dusk'],['拂晓之翼','-dawn'],['灵兽形态','-therian'],['起源形态','-origin'],['天空形态','-sky'],['解放形态','-unbound'],['完全体','-complete'],['觉悟形态','-resolute'],['舞步形态','-pirouette'],['攻击形态','-attack'],['防御形态','-defense'],['速度形态','-speed'],['白昼形态','-midday'],['黑夜形态','-midnight'],['黄昏形态','-dusk'],['太阳形态','-sunny'],['雨水形态','-rainy'],['雪云形态','-snowy'],['晴天形态','-sunshine'],['全能形态','-hero'],['化身形态',''],['小智版','-ash'],['剑之王','-crowned'],['盾之王','-crowned'],['骑白马','-ice'],['骑黑马','-shadow'],['焰白','-white'],['暗黑','-black'],['究极','-ultra'],['灵兽','-therian'],['起源','-origin'],['天空','-sky'],['解放','-unbound'],['完全','-complete'],['觉悟','-resolute'],['舞步','-pirouette'],['攻击','-attack'],['防御','-defense'],['速度','-speed'],['白昼','-midday'],['黄昏','-dusk'],['晴天','-sunshine'],['全能','-hero'],['小智','-ash'],['加热','-heat'],['清洗','-wash'],['结冰','-frost'],['旋转','-fan'],['切割','-mow'],['鱼群','-school'],['10%形态','-10'],['50%形态','-50'],['10％形态','-10'],['50％形态','-50'],['10%','-10'],['50%','-50'],['10％','-10'],['50％','-50']];
+    var keys=[['黄昏之鬃','-dusk'],['拂晓之翼','-dawn'],['灵兽形态','-therian'],['起源形态','-origin'],['天空形态','-sky'],['解放形态','-unbound'],['完全体','-complete'],['觉悟形态','-resolute'],['舞步形态','-pirouette'],['攻击形态','-attack'],['防御形态','-defense'],['速度形态','-speed'],['白昼形态','-midday'],['黑夜形态','-midnight'],['黄昏形态','-dusk'],['太阳形态','-sunny'],['雨水形态','-rainy'],['雪云形态','-snowy'],['晴天形态','-sunshine'],['全能形态','-hero'],['化身形态',''],['小智版','-ash'],['剑之王','-crowned'],['盾之王','-crowned'],['骑白马','-ice'],['骑黑马','-shadow'],['焰白','-white'],['暗黑','-black'],['究极','-ultra'],['灵兽','-therian'],['起源','-origin'],['天空','-sky'],['解放','-unbound'],['完全','-complete'],['觉悟','-resolute'],['舞步','-pirouette'],['攻击','-attack'],['防御','-defense'],['速度','-speed'],['白昼','-midday'],['黑夜','-midnight'],['黄昏','-dusk'],['晴天','-sunshine'],['全能','-hero'],['小智','-ash'],['加热','-heat'],['清洗','-wash'],['结冰','-frost'],['旋转','-fan'],['切割','-mow'],['鱼群','-school'],['10%形态','-10'],['50%形态','-50'],['10％形态','-10'],['50％形态','-50'],['10%','-10'],['50%','-50'],['10％','-10'],['50％','-50']];
     keys.sort(function(a,b){return b[0].length-a[0].length;});
     for(var i=0;i<keys.length;i++){var k=keys[i][0];if(t.indexOf(k)>=0){t=t.replace(k,'');form=keys[i][1];break;}}
   }
   t=t.replace(/[（(][^）)]*[）)]/g,'').replace(/(的)?样子/g,'');
   var base=baseName(t);if(!base)base=t;
   return {base:base,form:form||gs};
+}
+/* 形态提示 → forms[] / dex 条目下标：名字、解析出的形态后缀、英文名、图片文件名（lycanroc-midnight）、
+   52poke 式提示词（midnight745 / rapidstrike892 / sandy413）都能认，认不出回 -1 */
+function pkmFormHintIdx(list,hint){
+  if(!list||!list.length)return -1;
+  var h=String(hint==null?'':hint).trim();
+  if(!h)return -1;
+  var i;
+  function np(s){return String(s==null?'':s).replace(/（/g,'(').replace(/）/g,')').trim();}
+  var hn=np(h);
+  for(i=0;i<list.length;i++){if(np(list[i]&&list[i].name)===hn)return i;}
+  var hp=pkmFormParse(h).form;
+  if(hp){for(i=0;i<list.length;i++){if(pkmFormParse(String(list[i]&&list[i].name||'')).form===hp)return i;}}
+  var hs=normSlug(h.replace(/\.(gif|png)$/i,''));
+  if(hs){
+    for(i=0;i<list.length;i++){
+      var fe=String(list[i]&&list[i].en||'').toLowerCase();
+      var fu=String(list[i]&&list[i].suffix||'').toLowerCase();
+      if(fe&&normSlug(fe)===hs)return i;
+      if(fu&&fu==='-'+hs)return i;
+      if(fu&&hs.length>fu.length&&hs.slice(-fu.length)===fu)return i;
+    }
+  }
+  var hm=h.toLowerCase().match(/^([a-z][a-z_]*?)(\d+)([a-z]*)$/);
+  if(hm){
+    var tok=((hm[1]==='a'?'':hm[1].replace(/_+$/,''))+(hm[3]||'')).replace(/-/g,'');
+    if(tok){
+      for(i=0;i<list.length;i++){
+        var en=String(list[i]&&list[i].en||'').toLowerCase().replace(/-/g,'');
+        var su=String(list[i]&&list[i].suffix||'').toLowerCase().replace(/^-/,'').replace(/-/g,'');
+        if(su&&su===tok)return i;
+        if(en&&en.indexOf(tok)>=0)return i;
+      }
+    }
+  }
+  return -1;
 }
 
 var PKM_EN_DEX={};function resolvePkmIconRepo(el,icon,shiny){
@@ -3500,6 +3537,7 @@ function addFull(o,n,ic){
   var pre=['搭档','头目','霸主','闪光','太晶化','太晶','极巨化','极巨'],go=true;
   while(go){go=false;for(var k=0;k<pre.length;k++){if(t.indexOf(pre[k])===0&&t.length>pre[k].length){t=t.slice(pre[k].length).trim();go=true;}}}
   if(t)o[t]=1;var _fk2=seenFormKey(n);if(_fk2)o[_fk2]=1;
+  var _ifk=pkmIconFormKey(ic);if(_ifk)o[_ifk]=1;
   var si=String(ic||'').toLowerCase(),rg='';
   if(si.indexOf('-alola')>=0||t.indexOf('阿罗拉')>=0||t.indexOf('阿羅拉')>=0)rg='阿罗拉';
   else if(si.indexOf('-galar')>=0||t.indexOf('伽勒尔')>=0||t.indexOf('伽勒爾')>=0)rg='伽勒尔';
@@ -3527,6 +3565,24 @@ function recordSeen(){
 }
 function hitSpecies(set,name){if(!name)return false;if(set[name])return true;if(name.length<2)return false;for(var k in set){if(k.indexOf(name)===0&&k.length>name.length){if(!/[\u4e00-\u9fff]/.test(k.slice(name.length)))return true;}}return false;}
 function seenFormKey(n){try{var p=pkmFormParse(String(n||''));if(!p||!p.base)return '';return p.base+'|'+(p.form||'-base');}catch(e){return '';}}
+/* 图标文件名 → 形态条目名：名字里没写形态（只写「鬃岩狼人」）时，靠 lycanroc-midnight 这种图标认出是黑夜 */
+var PKM_ICON_FORM_MAP=null;
+function pkmIconFormKey(ic){
+  var si=String(ic||'').toLowerCase().replace(/\.(gif|png)$/,'').trim();
+  if(!si)return '';
+  if(!PKM_ICON_FORM_MAP){
+    var store=PKM_DB['dex'];if(!store||!store.data)return '';
+    var m={},i,d,k,fk;
+    for(i=0;i<store.data.length;i++){
+      d=store.data[i];if(!d||!d.en||!d.name)continue;
+      k=String(d.en).toLowerCase().replace(/\.(gif|png)$/,'');
+      fk=String(d.name);
+      if(k&&fk&&!m[k])m[k]=fk;
+    }
+    PKM_ICON_FORM_MAP=m;
+  }
+  return PKM_ICON_FORM_MAP[si]||'';
+}
 function formSeen(set,f,base){
   if(f.base===1)return true;
   if(!set)return false;
@@ -4747,11 +4803,12 @@ function fetchDex(cb){
   });
 }
 var PKM_DEX_EN={};
-function dexCellImgUrl(ndex){
+function dexCellImgUrl(ndex,name){
   var n=parseInt(ndex,10);
-  if(!n||n<=0)return '';
-  var slug=PKM_DEX_EN[n];
-  if(!slug)return '';
+  var slug='';
+  if(name){var hit=pkmDbLookup('dex',name);if(hit&&hit.en)slug=String(hit.en).toLowerCase();}
+  if(!slug&&n>0)slug=PKM_DEX_EN[n];
+  if(!n||!slug)return '';
   var full=pkmRepoUrl('static','pokeos',slug,false);
   return PKM_POKEOS_PROXY+encodeURIComponent(full)+'&w='+PKM_POKEOS_W;
 }
@@ -4832,9 +4889,9 @@ var seen=!caught&&hitSpecies(sSet,bn);
 var known=caught||seen;
 var cls=caught?'caught':(seen?'seen':'unknown');
 var label=known?bn:'？？？';
-var attr=known?' data-name="'+esc(bn)+'"':' data-noclick="1"';
+var attr=known?' data-name="'+esc(name)+'"':' data-noclick="1"';
 var imgHtml='';
-if(showThumbs){var img=dexCellImgUrl(ndex);if(img){var sil=(label==='？？？')?' style="filter:brightness(0) opacity(.45) !important"':'';imgHtml='<span class="dex-img"><img decoding="async" data-dexsrc="'+esc(img)+'" referrerpolicy="origin" alt=""'+sil+'></span>';}}
+if(showThumbs){var img=dexCellImgUrl(ndex,name);if(img){var sil=(label==='？？？')?' style="filter:brightness(0) opacity(.45) !important"':'';imgHtml='<span class="dex-img"><img decoding="async" data-dexsrc="'+esc(img)+'" referrerpolicy="origin" alt=""'+sil+'></span>';}}
 html+='<div class="dex-cell '+cls+'" data-id="'+esc(ndex)+'" data-rdex="'+esc(id)+'"'+attr+'><span class="dex-no">#'+esc(id)+'</span>'+imgHtml+'<span class="dex-name">'+esc(label)+'</span></div>';
   });
   g.innerHTML=html;
@@ -5320,27 +5377,42 @@ function loadMoveset(no,suffix,cb){
     });
 }
 function evoName(no){var n=parseInt(no,10)||0;return pkmNoName(n)||PKM_DEX_EN[n]||('#'+n);}
-/* 进化链点击用：按编号取 dex 条目，形态提示（fromImg/toImg 里的 paldea/alola…）优先匹配 */
-function evoNoMeta(no,img){
+/* 进化链点击用：按编号取 dex 条目，形态提示（fromImg/toImg 里的 paldea/alola/midnight…）和
+   进化条件文字（白天/夜晚/黄昏/雌性/洗翠…）优先匹配 */
+function evoNoMeta(no,img,cond){
   var store=PKM_DB['dex'];if(!store||!store.data)return null;
   var n=parseInt(no,10)||0;if(!n)return null;
   var list=[],i;
   for(i=0;i<store.data.length;i++){if(store.data[i].no===n)list.push(store.data[i]);}
   if(!list.length)return null;
-  var hint=String(img||'').toLowerCase(),want='';
-  if(hint.indexOf('paldea')>=0)want='-paldea';
-  else if(hint.indexOf('alola')>=0)want='-alola';
-  else if(hint.indexOf('galar')>=0)want='-galar';
-  else if(hint.indexOf('hisui')>=0)want='-hisui';
+  if(list.length===1)return list[0];
+  var hint=String(img||'').toLowerCase(),cnd=String(cond||''),want='';
+  if(hint.indexOf('paldea')>=0||cnd.indexOf('帕底亚')>=0||cnd.indexOf('帕底亞')>=0)want='-paldea';
+  else if(hint.indexOf('alola')>=0||cnd.indexOf('阿罗拉')>=0||cnd.indexOf('阿羅拉')>=0)want='-alola';
+  else if(hint.indexOf('galar')>=0||cnd.indexOf('伽勒尔')>=0||cnd.indexOf('伽勒爾')>=0)want='-galar';
+  else if(hint.indexOf('hisui')>=0||hint.indexOf('xicui')>=0||hint.indexOf('xiacui')>=0||cnd.indexOf('洗翠')>=0)want='-hisui';
   if(want){for(i=0;i<list.length;i++){if(String(list[i].en||'').toLowerCase().indexOf(want)>=0)return list[i];}}
+  /* 条件文字里写明的形态名（黄昏、雌性、三节…） */
+  for(i=0;i<list.length;i++){
+    var mm=String(list[i].name||'').match(/[（(]([^）)]+)[）)]/);
+    var fw=mm?mm[1]:'';
+    if(fw&&fw.length>=2&&cnd.indexOf(fw)>=0)return list[i];
+  }
+  /* 图片提示里的形态词（midnight745 / rapidstrike892 / sandy413…） */
+  var ha=hint.match(/^([a-z][a-z_]*?)\d+/);
+  var alias={own:'黄昏',west:'西海',east:'东海'};
+  var aw=ha?alias[ha[1].replace(/_+$/,'')]:'';
+  if(aw){for(i=0;i<list.length;i++){if(String(list[i].name||'').indexOf(aw)>=0)return list[i];}}
+  var mi=pkmFormHintIdx(list,hint);
+  if(mi>=0)return list[mi];
   var best=list[0];
   for(i=1;i<list.length;i++){if(String(list[i].en||'').length<String(best.en||'').length)best=list[i];}
   return best;
 }
-function evoNameHTML(no,img){
+function evoNameHTML(no,img,cond){
   var n=parseInt(no,10)||0;
   if(!n)return esc(evoName(no));
-  var meta=evoNoMeta(n,img);
+  var meta=evoNoMeta(n,img,cond);
   var show=pkmNoName(n)||evoName(no);
   return '<span class="abi-link evo-pkm" data-evo-no="'+n+'" data-evo-name="'+esc((meta&&meta.name)||show)+'" data-evo-en="'+esc((meta&&meta.en)||'')+'">'+esc(show)+'</span>';
 }
@@ -5374,7 +5446,7 @@ function evoChainRender(chain,selfNo){
     }
     var hlFrom=(c.from===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
     var hlTo=(c.to===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
-    var toHtml='<span'+hlTo+'>'+(same?esc(evoFormName(c.cond,evoName(c.from))):evoNameHTML(c.to,c.toImg))+'</span>';
+    var toHtml='<span'+hlTo+'>'+(same?esc(evoFormName(c.cond,evoName(c.from))):evoNameHTML(c.to,c.toImg,c.cond))+'</span>';
     rows.push('<div class="evo-row">'
       +'<span class="evo-from"'+hlFrom+'>'+evoNameHTML(c.from,c.fromImg)+'</span>'
       +'<span class="evo-cond">'+(cond?esc(cond):'—')+'</span>'
@@ -5477,16 +5549,18 @@ function showPokemonInfo(name,ndex,back,en,form){
       if(f.base===1)baseForms.push(f);else otherForms.push(f);
     });
     var shown=baseForms.concat(otherForms);
-    /* 从进化链点进来的形态：就算图鉴里没记过，也先把它摆出来 */
-    if(form){
-      var _fhas=false,_fi;
-      for(_fi=0;_fi<shown.length;_fi++){if(String(shown[_fi].name||'')===String(form)){_fhas=true;break;}}
-      if(!_fhas){for(_fi=0;_fi<d.forms.length;_fi++){if(String(d.forms[_fi].name||'')===String(form)){shown.push(d.forms[_fi]);break;}}}
+    /* 从进化链/卡片/图鉴格点进来的形态：按名字、英文名或图片名认出是哪一形态；
+       图鉴里没记过的形态也先摆出来——入口明写着它，等于他已经知道了 */
+    var _start=pkmFormHintIdx(shown,form);
+    if(_start<0)_start=pkmFormHintIdx(shown,en);
+    if(_start<0){
+      var _af=pkmFormHintIdx(d.forms,form);
+      if(_af<0)_af=pkmFormHintIdx(d.forms,en);
+      if(_af>=0){shown.push(d.forms[_af]);_start=shown.length-1;}
     }
+    if(_start<0)_start=0;
     if(!shown.length)shown=[d.forms[0]];
     curPkmForms=shown;
-    var _start=0;
-    if(form){for(var _fs=0;_fs<shown.length;_fs++){if(String(shown[_fs].name||'')===String(form)){_start=_fs;break;}}}
     var bar=document.getElementById('pkm-formbar');
     if(bar&&shown.length>1){
       bar.innerHTML='<div class="pkm-forms">'+shown.map(function(f,i){return '<button class="btn-small pkm-form-btn'+(i===_start?' active':'')+'" data-form="'+i+'">'+esc(f.label)+'</button>';}).join('')+'</div>';
@@ -8666,7 +8740,7 @@ for(var i=0;i<cards.length;i++){preloadMoves(cards[i].skills);}
   var bagDiscard=e.target.closest('[data-bag-discard]');
   if(bagDiscard){e.stopPropagation();discardBagItemAsk(bagDiscard.getAttribute('data-bag-discard'));return;}
   var dc=e.target.closest('.dex-cell[data-name]');
-if(dc){e.stopPropagation();showPokemonInfo(dc.getAttribute('data-name'),dc.getAttribute('data-id'));return;}
+if(dc){e.stopPropagation();var _dn=dc.getAttribute('data-name');showPokemonInfo(_dn,dc.getAttribute('data-id'),0,'',_dn);return;}
 var tm=e.target.closest('.item-entry[data-tm]');
 if(tm){e.stopPropagation();showMoveInfo(tm.getAttribute('data-tm'));return;}
 var it=e.target.closest('.item-entry[data-item]');
@@ -8759,8 +8833,8 @@ var pdu=e.target.closest('[data-notice-update]');if(pdu){e.stopPropagation();ove
 var pkc=e.target.closest('[data-pk-copy-content]');if(pkc){e.stopPropagation();if(pkLatestContent){diyCopyText(pkLatestContent,function(ok){pkc.textContent=ok?'✔ 已复制':'复制失败';});}else{pkc.textContent='无内容';}return;}
 var pkc2=e.target.closest('[data-pk-copy-content-close]');if(pkc2){e.stopPropagation();if(pkLatestContent){diyCopyText(pkLatestContent,function(ok){pkc2.textContent=ok?'✔ 已复制':'复制失败';hudScope.setTimeout(function(){overlay.classList.remove('open');clearBack();},400);});}else{pkc2.textContent='无内容';}return;}
     var evl=e.target.closest('[data-evo-no]');if(evl){e.stopPropagation();var _evoNo=parseInt(evl.getAttribute('data-evo-no'),10)||0;var _evoEn=evl.getAttribute('data-evo-en')||'';var _evoNm=evl.getAttribute('data-evo-name')||evl.textContent||'';if(_evoNo||_evoNm)showPokemonInfo(_evoNm,_evoNo,1,_evoEn,_evoNm);return;}
-    var dxc=e.target.closest('[data-pkm-dex-info]');if(dxc){e.stopPropagation();var _dc=currentDetailCard;var _dcn=_dc?(pkmFormParse(_dc.species||_dc.name||'').base||''):'';if(_dcn)showPokemonInfo(_dcn,0,1,_dc&&_dc.enname||'');return;}
-    var dxb=e.target.closest('[data-pkm-dex]');if(dxb){e.stopPropagation();var _dk=dxb.getAttribute('data-key');var _dp=stat_data.附近宝可梦&&stat_data.附近宝可梦[_dk];if(_dp){var _dn=pkmFormParse(_dp.名字||'').base||String(_dp.名字||'');if(_dn)showPokemonInfo(_dn,0,1,_dp.英文名||'');}return;}
+    var dxc=e.target.closest('[data-pkm-dex-info]');if(dxc){e.stopPropagation();var _dc=currentDetailCard;var _dcs=_dc?String(_dc.species||_dc.name||'').trim():'';var _dcn=_dcs?(pkmFormParse(_dcs).base||_dcs):'';var _dch=_dcs;if(_dc&&_dcs&&!pkmFormParse(_dcs).form){var _dci=String(_dc.icon||'').trim();if(_dci)_dch=_dci;}if(_dcn)showPokemonInfo(_dcn,0,1,_dc&&_dc.enname||'',_dch);return;}
+    var dxb=e.target.closest('[data-pkm-dex]');if(dxb){e.stopPropagation();var _dk=dxb.getAttribute('data-key');var _dp=stat_data.附近宝可梦&&stat_data.附近宝可梦[_dk];if(_dp){var _dps=String(_dp.名字||'').trim();var _dn=pkmFormParse(_dps).base||_dps;var _dh=_dps;if(_dps&&!pkmFormParse(_dps).form){var _di=String(_dp.图标||'').trim();if(_di)_dh=_di;}if(_dn)showPokemonInfo(_dn,0,1,_dp.英文名||'',_dh);}return;}
     var btn=e.target.closest('[data-action]');if(btn){var action=btn.getAttribute('data-action');var key=btn.getAttribute('data-key');var p=stat_data.附近宝可梦&&stat_data.附近宝可梦[key];if(p)sendAction(p,action);}
   });
   subOverlay.addEventListener('click',function(e){
