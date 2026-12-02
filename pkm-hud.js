@@ -3,13 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.39';
+var PK_VER='6.0.40';
 /*PK_NOTICE_BEGIN
-v6.0.39 更新：
-· 修复自更新在 0 号角色卡写回失败、连点更新/修复覆盖回滚槽、修复未验语法与标记，以及启动回滚未比较内置版本与漏 await 的问题
-· 修复权威资产变更与 setTeamSlot 在 MVU 写回失败后内存未回滚（及 setTeamSlot 误报成功）的问题
-· 修复对战面板太晶缩写、HP 冒号、太晶+双属性、队列 Lv 截断、全角符号（／＋－）及队列三段式解析异常
-· 修复 IDB 缓存迁移删键跳项与运行期无上限淘汰、DIY 同哈希图片重复吊销 blob URL，以及浮窗重建监听器累加、切内嵌未解滚动锁、地图全屏弹窗 inert 锁死和触屏降级双指切单指卡顿的问题
+v6.0.40 更新：
+· 岩狗狗的进化条件不再显示多余的「（特定版本无进化方式）」
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4652,7 +4649,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261127b';
+var PKM_DATA_REV='r20261203a';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
