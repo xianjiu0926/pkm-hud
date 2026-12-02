@@ -3,13 +3,12 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.36';
+var PK_VER='6.0.37';
 /*PK_NOTICE_BEGIN
-v6.0.36 更新：
-· 修复图鉴缩略图：帕底亚肯泰罗、原始回归、超能妙喵等形态显示成基础形态或裂图；切换地区时旧请求不再覆盖新页面
-· 修复图鉴详情大图直连失败时没有镜像和基础形态兜底的问题
-· 修复代欧奇希斯、洁咪、鬃岩狼人、超能妙喵等默认形态带后缀的宝可梦图片拼错双后缀
-· 修复清除缓存后招式表、进化链、图鉴索引等没有一起清掉的问题
+v6.0.37 更新：
+· 修复尼多朗兜底误剥离 -m 后缀的问题
+· 补全括号写法形态识别（固拉多(原始回归)、肯泰罗(斗战种/火炽种/水澜种)等）
+· 修复图鉴详情大图兜底回退读取全局闪光状态的隐患
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -3238,7 +3237,9 @@ function slugCandidates(n){
   return res;
 }
 function pkmDefaultFormBase(n){
-  var m=String(n||'').match(/^(.+?)-(shield|normal|altered|land|confined|ordinary|aria|disguised|solo|standard|incarnate|neutral|amped|midday|male|m)$/);
+  var s=String(n||'');
+  if(/^nidoran-(male|m)$/i.test(s))return '';
+  var m=s.match(/^(.+?)-(shield|normal|altered|land|confined|ordinary|aria|disguised|solo|standard|incarnate|neutral|amped|midday|male|m)$/);
   return m?m[1]:'';
 }
 var SPRITE_MAP={};
@@ -3303,8 +3304,13 @@ try{var _psrc=localStorage.getItem('pk_source');pkmSource=(_psrc==='showdown')?'
     else if(/[YyＹ]$/.test(t)){form='-mega-y';t=t.replace(/[YyＹ]$/,'');}
     else if(/[ZzＺ]$/.test(t)){form='-mega-z';t=t.replace(/[ZzＺ]$/,'');}
   }
+  if(!form&&/肯泰罗|肯泰羅/.test(t)){
+    if(/斗战/.test(t)){form='-regional-p-combat';t=t.replace(/斗战(种)?/,'');}
+    else if(/火炽/.test(t)){form='-regional-p-blaze';t=t.replace(/火炽(种)?/,'');}
+    else if(/水澜/.test(t)){form='-regional-p-aqua';t=t.replace(/水澜(种)?/,'');}
+  }
   if(!form){
-    var keys=[['黄昏之鬃','-dusk'],['拂晓之翼','-dawn'],['灵兽形态','-therian'],['起源形态','-origin'],['天空形态','-sky'],['解放形态','-unbound'],['完全体','-complete'],['觉悟形态','-resolute'],['舞步形态','-pirouette'],['攻击形态','-attack'],['防御形态','-defense'],['速度形态','-speed'],['白昼形态','-midday'],['黑夜形态','-midnight'],['黄昏形态','-dusk'],['太阳形态','-sunny'],['雨水形态','-rainy'],['雪云形态','-snowy'],['晴天形态','-sunshine'],['全能形态','-hero'],['化身形态',''],['小智版','-ash'],['剑之王','-crowned'],['盾之王','-crowned'],['骑白马','-ice'],['骑黑马','-shadow'],['焰白','-white'],['暗黑','-black'],['究极','-ultra'],['灵兽','-therian'],['起源','-origin'],['天空','-sky'],['解放','-unbound'],['完全','-complete'],['觉悟','-resolute'],['舞步','-pirouette'],['攻击','-attack'],['防御','-defense'],['速度','-speed'],['白昼','-midday'],['黑夜','-midnight'],['黄昏','-dusk'],['晴天','-sunshine'],['全能','-hero'],['小智','-ash'],['加热','-heat'],['清洗','-wash'],['结冰','-frost'],['旋转','-fan'],['切割','-mow'],['鱼群','-school'],['10%形态','-10'],['50%形态','-50'],['10％形态','-10'],['50％形态','-50'],['10%','-10'],['50%','-50'],['10％','-10'],['50％','-50']];
+    var keys=[['原始回归','-primal'],['黄昏之鬃','-dusk'],['拂晓之翼','-dawn'],['灵兽形态','-therian'],['起源形态','-origin'],['天空形态','-sky'],['解放形态','-unbound'],['完全体','-complete'],['觉悟形态','-resolute'],['舞步形态','-pirouette'],['攻击形态','-attack'],['防御形态','-defense'],['速度形态','-speed'],['白昼形态','-midday'],['黑夜形态','-midnight'],['黄昏形态','-dusk'],['太阳形态','-sunny'],['雨水形态','-rainy'],['雪云形态','-snowy'],['晴天形态','-sunshine'],['全能形态','-hero'],['化身形态',''],['小智版','-ash'],['剑之王','-crowned'],['盾之王','-crowned'],['骑白马','-ice'],['骑黑马','-shadow'],['焰白','-white'],['暗黑','-black'],['究极','-ultra'],['灵兽','-therian'],['起源','-origin'],['天空','-sky'],['解放','-unbound'],['完全','-complete'],['觉悟','-resolute'],['舞步','-pirouette'],['攻击','-attack'],['防御','-defense'],['速度','-speed'],['白昼','-midday'],['黑夜','-midnight'],['黄昏','-dusk'],['晴天','-sunshine'],['全能','-hero'],['小智','-ash'],['加热','-heat'],['清洗','-wash'],['结冰','-frost'],['旋转','-fan'],['切割','-mow'],['鱼群','-school'],['10%形态','-10'],['50%形态','-50'],['10％形态','-10'],['50％形态','-50'],['10%','-10'],['50%','-50'],['10％','-10'],['50％','-50']];
     keys.sort(function(a,b){return b[0].length-a[0].length;});
     for(var i=0;i<keys.length;i++){var k=keys[i][0];if(t.indexOf(k)>=0){t=t.replace(k,'');form=keys[i][1];break;}}
   }
@@ -3360,7 +3366,7 @@ var PKM_EN_DEX={};function resolvePkmIconRepo(el,icon,shiny){
   var sel=(pkmSource==='showdown')?'showdown':'pokeos';
   var other=(sel==='showdown')?'pokeos':'showdown';
   var order=[['animated',sel],['animated',other],['static',sel],['static',other]];
-  var base=spriteMapBase(fn)||(/-(f|m)$/.test(fn)?fn.replace(/-(f|m)$/,''):'');
+  var base=spriteMapBase(fn)||(/-(f|m)$/.test(fn)&&!/^nidoran-[fm]$/.test(fn)?fn.replace(/-(f|m)$/,''):'');
   var useBase=false,si=0,ci=0,cands=null;
   function candsFor(src){
     var s=useBase?base:fn;
@@ -5237,9 +5243,10 @@ function pkmCryId(f,d){
   if(f&&f.en){var fid=FORM_CRY_MAP[String(f.en).toLowerCase()];if(fid)return fid;}
   return nd;
 }
-function pkmPreviewFallback(el){
+function pkmPreviewFallback(el,shiny){
   var cur=String(el.getAttribute('src')||'');
   if(!cur){el.style.display='none';return;}
+  var sh=(shiny===undefined)?curPkmShiny:!!shiny;
   if(!el._pkmFbList){
     var list=[],seen={};
     seen[cur]=1;
@@ -5253,14 +5260,14 @@ function pkmPreviewFallback(el){
     var sm=cur.match(/\/([^\/]+)\.png$/i);
     var curSlug=sm?sm[1].toLowerCase():'';
     var bs=curSlug?spriteMapBase(curSlug):'';
-    if(bs&&bs!==curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',bs,curPkmShiny)));}
-    if(curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','showdown',curSlug,curPkmShiny)));}
+    if(bs&&bs!==curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',bs,sh)));}
+    if(curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','showdown',curSlug,sh)));}
     if(curPkm&&curPkm.enname){
       var _en=normGenderSlug(normMegaLetter(fixSlug(normSlug(String(curPkm.enname).toLowerCase()))));
       if(_en){
-        pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_en,curPkmShiny)));
+        pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_en,sh)));
         var _eb=spriteMapBase(_en);
-        if(_eb&&_eb!==_en)pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_eb,curPkmShiny)));
+        if(_eb&&_eb!==_en)pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_eb,sh)));
       }
     }
     el._pkmFbList=list;
@@ -5363,7 +5370,8 @@ if(big){
   var tag='<span class="pkm-shiny-tag'+(curPkmShiny?'':' off')+'">'+(curPkmShiny?'✦ 闪光':'普通')+'</span>';
   big.innerHTML=url?('<img class="pkm-big-img" src="'+url+'" referrerpolicy="origin">'+tag):'<div class="dim">图片加载中…</div>';
   var imgEl=big.querySelector('img.pkm-big-img');
-  if(imgEl){imgEl.addEventListener('error',function(){pkmPreviewFallback(imgEl);});}
+  var _sh=curPkmShiny;
+  if(imgEl){imgEl.addEventListener('error',function(){pkmPreviewFallback(imgEl,_sh);});}
 }
   var b=document.getElementById('pkm-body');
   if(b){
