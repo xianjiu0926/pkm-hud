@@ -3,12 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.34';
+var PK_VER='6.0.35';
 /*PK_NOTICE_BEGIN
-v6.0.34 更新：
-· 图鉴的形态跳转修正：鬃岩狼人（黑夜／黄昏）、洗翠形态、雌性形态、野蛮鲈鱼（白条纹）等不再落基础形态
-· 从图鉴返回时保留当前形态和闪光状态
-· 招式表并发加载不再互相顶掉；切形态/切宝可梦时旧请求不会覆盖新面板
+v6.0.35 更新：
+· 修复招式表加载失败后被一直缓存、重新打开仍显示「暂无招式数据」的问题；失败后下次打开会重新请求
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5388,8 +5386,10 @@ function loadMoveset(no,suffix,cb){
     .then(function(r){return r.ok?r.json():Promise.reject();})
     .then(function(j){movesetCache[key]=j;fin(j);})
     .catch(function(){
-      if(sfx){loadMoveset(no,'',function(fb){movesetCache[key]=fb;fin(fb);});return;}
-      movesetCache[key]=null;fin(null);
+      /* 失败不写缓存：网络抖一下或文件暂时 404，下次打开还要能重新请求；
+         只有拿到基础表才把结果存给形态键，基础表也失败就保持未缓存。 */
+      if(sfx){loadMoveset(no,'',function(fb){if(fb)movesetCache[key]=fb;fin(fb);});return;}
+      fin(null);
     });
 }
 function evoName(no){var n=parseInt(no,10)||0;return pkmNoName(n)||PKM_DEX_EN[n]||('#'+n);}
