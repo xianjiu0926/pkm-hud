@@ -3,10 +3,13 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.35';
+var PK_VER='6.0.36';
 /*PK_NOTICE_BEGIN
-v6.0.35 更新：
-· 修复招式表加载失败后被一直缓存、重新打开仍显示「暂无招式数据」的问题；失败后下次打开会重新请求
+v6.0.36 更新：
+· 修复图鉴缩略图：帕底亚肯泰罗、原始回归、超能妙喵等形态显示成基础形态或裂图；切换地区时旧请求不再覆盖新页面
+· 修复图鉴详情大图直连失败时没有镜像和基础形态兜底的问题
+· 修复代欧奇希斯、洁咪、鬃岩狼人、超能妙喵等默认形态带后缀的宝可梦图片拼错双后缀
+· 修复清除缓存后招式表、进化链、图鉴索引等没有一起清掉的问题
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -1913,7 +1916,7 @@ function fetchAbiList(cb){
   var _c=lsGet('pk_abilist',null);if(_c&&_c.length){abiListCache=_c;cb&&cb(_c);return;}
   if(abiListLoading){cb&&abiListCbs.push(cb);return;}
   abiListLoading=true;
-  pkmDbLoad('abil','abilities.json',['name'],function(store){
+  pkmDbLoad('abil','abilities.json',['name','en'],function(store){
     var data=store&&store.data?store.data:[];
     var list=[],seen={};
     for(var i=0;i<data.length;i++){
@@ -3225,7 +3228,7 @@ function slugCandidates(n){
   var m=n.match(/^([a-z]+)(\d+)$/);
   if(m)out.push(m[1]+'-'+m[2]);
   if(/oo$/.test(n)&&n.length>3)out.push(n.slice(0,-1)+'-'+n.slice(-1));
-  var sf=['galar','alola','hisui','paldea','mega','gmax','complete','attack','defense','speed','zen','school','busted','dawn','dusk','ultra','origin','sky','therian','crowned','white','black','ice','shadow','hero','stellar','terastal','rapid','single','resolute','wash','heat','mow','frost','fan','pau','sensu','baile','sunny','rainy','snowy','amped','low-key','pom-pom'];
+  var sf=['galar','alola','hisui','paldea','mega','primal','gmax','complete','attack','defense','speed','zen','school','busted','dawn','dusk','ultra','origin','sky','therian','crowned','white','black','ice','shadow','hero','stellar','terastal','rapid','single','resolute','wash','heat','mow','frost','fan','pau','sensu','baile','sunny','rainy','snowy','amped','low-key','pom-pom'];
   for(var i=0;i<sf.length;i++){
     var idx=n.indexOf(sf[i]);
     if(idx>0&&n.charAt(idx-1)!=='-'){out.push(n.slice(0,idx)+'-'+n.slice(idx));}
@@ -3235,7 +3238,7 @@ function slugCandidates(n){
   return res;
 }
 function pkmDefaultFormBase(n){
-  var m=String(n||'').match(/^(.+?)-(shield|normal|altered|land|confined|ordinary|aria|disguised|solo|standard|incarnate|neutral|amped|midday)$/);
+  var m=String(n||'').match(/^(.+?)-(shield|normal|altered|land|confined|ordinary|aria|disguised|solo|standard|incarnate|neutral|amped|midday|male|m)$/);
   return m?m[1]:'';
 }
 var SPRITE_MAP={};
@@ -3279,7 +3282,7 @@ try{var _psrc=localStorage.getItem('pk_source');pkmSource=(_psrc==='showdown')?'
   /* 先剥掉「搭档／霸主／头目／闪光」这类非形态前缀，不然它们挡在前面，后面认形态全落空 */
   t=t.replace(/^(?:(?:搭檔|搭档|霸主|頭目|头目|閃光|闪光)[\s·・:：、,，\-—_~～]*)+/,'');
   if(/^(超极巨化|超极巨)/.test(t)){form='-gmax';t=t.replace(/^(超极巨化|超极巨)/,'');}
-  else if(/^(原始回归|原始)/.test(t)){form='-mega';t=t.replace(/^(原始回归|原始)/,'');}
+  else if(/^(原始回归|原始)/.test(t)){form='-primal';t=t.replace(/^(原始回归|原始)/,'');}
   else if(/^(Mega|mega|超级)/.test(t)){form='-mega';t=t.replace(/^(Mega|mega|超级)/,'');}
   else if(/(阿罗拉|阿羅拉)/.test(t)){form='-regional-a';t=t.replace(/^(阿罗拉|阿羅拉)/,'');}
   else if(/(伽勒尔|伽勒爾)/.test(t)){form='-regional-g';t=t.replace(/^(伽勒尔|伽勒爾)/,'');}
@@ -3351,7 +3354,7 @@ var PKM_EN_DEX={};function resolvePkmIconRepo(el,icon,shiny){
   var fn=String(icon||'').toLowerCase().replace(/\.(gif|png)$/,'');
   if(!fn){el.classList.add('no-img');el.style.backgroundImage='none';el.textContent='?';el.removeAttribute('data-icon');return;}
   fn=normGenderSlug(normMegaLetter(fixSlug(fn)));
-  fn=fn.replace(/-(regional-a|regional-g|regional-h|regional-p)$/,function(_,x){
+  fn=fn.replace(/-(regional-a|regional-g|regional-h|regional-p)(?=$|-)/,function(_,x){
     return ({'regional-a':'-alola','regional-g':'-galar','regional-h':'-hisui','regional-p':'-paldea'})[x];
   });
   var sel=(pkmSource==='showdown')?'showdown':'pokeos';
@@ -3431,8 +3434,9 @@ function hudBuildPokemonSpriteUrls(opt){
 function noRefImg(){var im=new Image();try{im.referrerPolicy='no-referrer';}catch(e){}return im;}
 var PKM_SPRITE_REPO_BASE='https://raw.githubusercontent.com/xianjiu0926/Pokemon/main/pokemon-sprites/';
 function pkmRepoFormSuf(f){
-  var m={'-regional-a':'-alola','-regional-g':'-galar','-regional-h':'-hisui','-regional-p':'-paldea'};
-  return (f in m)?m[f]:(f||'');
+  return String(f||'').replace(/^-regional-(a|g|h|p)(?=$|-)/,function(_,x){
+    return ({a:'-alola',g:'-galar',h:'-hisui',p:'-paldea'})[x];
+  });
 }
 function pkmRepoUrl(kind,src,slug,shiny){
   return PKM_SPRITE_REPO_BASE+kind+'/'+src+'/'+(shiny?'shiny':'normal')+'/'+slug+(kind==='animated'?'.gif':'.png');
@@ -3442,17 +3446,20 @@ function pkmSrcSlugs(src,slug,form){
   return slugCandidates(slug+(form||''));
 }
 function resolvePkmBgRepo(el,slug,shiny,name){
-  ensureSpriteMap().then(function(){
+  Promise.all([ensureSpriteMap(),ensureSlugFix()]).then(function(){
   var p=name?pkmFormParse(name):{base:'',form:''};
   var paSuf=pkmRepoFormSuf(p.form);
+  var rawSlug=normGenderSlug(normMegaLetter(fixSlug(String(slug||'').toLowerCase())));
+  var baseSlug=(paSuf&&pkmDefaultFormBase(rawSlug))||rawSlug;
+  var effSuf=(paSuf&&baseSlug.slice(-paSuf.length)===paSuf)?'':paSuf;
+  var full=normGenderSlug(normMegaLetter(fixSlug(baseSlug+effSuf)));
   var sel=(pkmSource==='showdown')?'showdown':'pokeos';
   var other=(sel==='showdown')?'pokeos':'showdown';
   var order=[['animated',sel],['animated',other],['static',sel],['static',other]];
-  var full=slug+paSuf;
   var fallback=spriteMapBase(full);
-  if((!fallback||fallback===full)){var fb2=spriteMapBase(slug);if(fb2&&fb2!==full)fallback=fb2;}
-  if((!fallback||fallback===full)&&paSuf)fallback=slug;
-  var useBase=false,si=0,ci=0,cands=pkmSrcSlugs(order[0][1],slug,paSuf);
+  if((!fallback||fallback===full)){var fb2=spriteMapBase(rawSlug);if(fb2&&fb2!==full)fallback=fb2;}
+  if((!fallback||fallback===full)&&effSuf)fallback=baseSlug;
+  var useBase=false,si=0,ci=0,cands=pkmSrcSlugs(order[0][1],full,'');
   function apply(url){
     el.style.backgroundImage="url('"+url+"')";
     el.classList.remove('no-img');
@@ -3467,7 +3474,7 @@ function resolvePkmBgRepo(el,slug,shiny,name){
       if(fallback&&!useBase){useBase=true;si=0;ci=0;cands=null;}
       else{fail();return;}
     }
-    if(!cands){cands=useBase?pkmSrcSlugs(order[si][1],fallback,''):pkmSrcSlugs(order[si][1],slug,paSuf);}
+    if(!cands){cands=useBase?pkmSrcSlugs(order[si][1],fallback,''):pkmSrcSlugs(order[si][1],full,'');}
     var o=order[si];
     var u=pkmRepoFirst(pkmRepoUrl(o[0],o[1],cands[ci],shiny));
     ci++;
@@ -4655,18 +4662,29 @@ function pkmDexEnFill(data){
   }
   if(ch){var r={};for(var e in PKM_EN_DEX){r[PKM_EN_DEX[e]]=e;}PKM_DEX_EN=r;}
 }
+function pkmDbEnsureFields(store,fields){
+  if(!store||!store.data||!fields||!fields.length)return;
+  var cur=store._fields||[];
+  var miss=false;
+  for(var i=0;i<fields.length;i++){if(cur.indexOf(fields[i])<0){miss=true;break;}}
+  if(!miss)return;
+  var merged=cur.slice();
+  for(var j=0;j<fields.length;j++){if(merged.indexOf(fields[j])<0)merged.push(fields[j]);}
+  store.idx=pkmDbBuildIndex(store.data,merged);
+  store._fields=merged;
+}
 function pkmDbLoad(kind,file,fields,cb){
   var store=PKM_DB[kind];
-  if(store){if(kind==='dex')pkmDexEnFill(store.data);cb&&cb(store);return;}
+  if(store){pkmDbEnsureFields(store,fields);if(kind==='dex')pkmDexEnFill(store.data);cb&&cb(store);return;}
   var _c=lsGet('pk_gh_'+kind,null);
-  if(_c&&_c.rev===PKM_DATA_REV&&_c.data&&_c.data.length){store={data:_c.data,idx:pkmDbBuildIndex(_c.data,fields)};PKM_DB[kind]=store;if(kind==='dex')pkmDexEnFill(store.data);cb&&cb(store);return;}
-  if(PKM_DB_LOADING[kind]){cb&&(PKM_DB_CBS[kind]=PKM_DB_CBS[kind]||[]).push(cb);return;}
+  if(_c&&_c.rev===PKM_DATA_REV&&_c.data&&_c.data.length){store={data:_c.data,idx:pkmDbBuildIndex(_c.data,fields),_fields:(fields||[]).slice()};PKM_DB[kind]=store;if(kind==='dex')pkmDexEnFill(store.data);cb&&cb(store);return;}
+  if(PKM_DB_LOADING[kind]){cb&&(PKM_DB_CBS[kind]=PKM_DB_CBS[kind]||[]).push(function(st){pkmDbEnsureFields(st,fields);cb(st);});return;}
   PKM_DB_LOADING[kind]=true;
   hudFetch(PKM_DATA_BASE+file)
     .then(function(r){return r.ok?r.json():Promise.reject(new Error('HTTP '+r.status));})
     .then(function(j){
       var data=(j&&j.data)||[];
-      var st={data:data,idx:pkmDbBuildIndex(data,fields)};
+      var st={data:data,idx:pkmDbBuildIndex(data,fields),_fields:(fields||[]).slice()};
       PKM_DB[kind]=st;PKM_DB_LOADING[kind]=false;if(kind==='dex')pkmDexEnFill(data);
       if(data.length){try{lsSet('pk_gh_'+kind,{rev:PKM_DATA_REV,data:data});}catch(e){}}
       var cbs=PKM_DB_CBS[kind]||[];PKM_DB_CBS[kind]=[];
@@ -4811,12 +4829,36 @@ function fetchDex(cb){
   });
 }
 var PKM_DEX_EN={};
-function dexCellImgUrl(ndex,name){
+function dexCellSlug(ndex,name){
   var n=parseInt(ndex,10);
   var slug='';
-  if(name){var hit=pkmDbLookup('dex',name);if(hit&&hit.en)slug=String(hit.en).toLowerCase();}
-  if(!slug&&n>0)slug=PKM_DEX_EN[n];
+  if(name){
+    var hit=pkmDbLookup('dex',name);
+    if(hit&&hit.en)slug=String(hit.en).toLowerCase();
+    if(!slug&&n>0){
+      var forms=pkmDbLookupAll('dex',n);
+      if(forms.length>1){
+        var fi=pkmFormHintIdx(forms,name);
+        if(fi>=0&&forms[fi]&&forms[fi].en)slug=String(forms[fi].en).toLowerCase();
+      }
+      if(!slug){
+        var p=pkmFormParse(name);
+        var paSuf=pkmRepoFormSuf(p.form);
+        var baseEn=PKM_DEX_EN[n]||'';
+        if(paSuf&&baseEn){
+          var b0=pkmDefaultFormBase(baseEn)||baseEn;
+          slug=(b0.slice(-paSuf.length)===paSuf)?b0:(b0+paSuf);
+        }
+      }
+    }
+  }
+  if(!slug&&n>0)slug=PKM_DEX_EN[n]||'';
   if(!n||!slug)return '';
+  return normGenderSlug(normMegaLetter(fixSlug(normSlug(slug))));
+}
+function dexCellImgUrl(ndex,name){
+  var slug=dexCellSlug(ndex,name);
+  if(!slug)return '';
   var full=pkmRepoUrl('static','pokeos',slug,false);
   return PKM_POKEOS_PROXY+encodeURIComponent(full)+'&w='+PKM_POKEOS_W;
 }
@@ -4836,7 +4878,33 @@ function dexLoadImg(img){
   var u=img.getAttribute('data-dexsrc');
   if(!u)return;
   img.removeAttribute('data-dexsrc');
-  img.onerror=function(){try{this.style.display='none';}catch(e){}};
+  var fbs=[];
+  try{
+    var m=u.match(/url=([^&]+)/);
+    var raw=m?decodeURIComponent(m[1]):u;
+    var sm=raw.match(/\/([^\/]+)\.png$/i);
+    var sl=sm?sm[1].toLowerCase():'';
+    var bs=sl?spriteMapBase(sl):'';
+    if(bs&&bs!==sl){
+      var bRaw=pkmRepoUrl('static','pokeos',bs,false);
+      fbs.push(PKM_POKEOS_PROXY+encodeURIComponent(bRaw)+'&w='+PKM_POKEOS_W);
+    }
+    var mir=pkmRepoMirror(raw);
+    if(mir)fbs.push(mir);
+    if(bs&&bs!==sl){
+      var bMir=pkmRepoMirror(pkmRepoUrl('static','pokeos',bs,false));
+      if(bMir)fbs.push(bMir);
+    }
+    if(sl){
+      var sd=pkmRepoMirror(pkmRepoUrl('static','showdown',sl,false));
+      if(sd)fbs.push(sd);
+    }
+  }catch(e){}
+  var fi=0;
+  img.onerror=function(){
+    if(fi<fbs.length){this.src=fbs[fi++];return;}
+    try{this.style.display='none';}catch(e){}
+  };
   img.src=u;
 }
 function setupDexLazy(){
@@ -4999,11 +5067,18 @@ function renderDexRegion(){
   var owned=ownedSpecies(),sSet=loadSeen();
   var c=document.getElementById('dex-count');
   if(c)c.innerHTML='<div class="dex-count">加载中…</div>';
-  loadDexList(dexRegion,function(list){
+  var reqRegion=dexRegion;
+  function go(list){
+    if(reqRegion!==dexRegion)return;
     renderDexGrid(list,null,sSet,owned);
     var c2=document.getElementById('dex-count');
     if(c2)c2.innerHTML=dexCountHTML(list,owned,sSet);
     dexApplyFilter();
+  }
+  loadDexList(reqRegion,function(list){
+    if(reqRegion!==dexRegion)return;
+    if(!list||PKM_DB['dex']){go(list);return;}
+    pkmDbLoad('dex','dex-list.json',['en','name'],function(){go(list);});
   });
 }
 function dexFilterHTML(){
@@ -5165,11 +5240,33 @@ function pkmCryId(f,d){
 function pkmPreviewFallback(el){
   var cur=String(el.getAttribute('src')||'');
   if(!cur){el.style.display='none';return;}
-  if(curPkm&&curPkm.enname){
-    var _en=String(curPkm.enname).toLowerCase();
-    var base=pkmRepoUrl('static','pokeos',_en,curPkmShiny);
-    if(base&&base!==cur){el.src=base;return;}
+  if(!el._pkmFbList){
+    var list=[],seen={};
+    seen[cur]=1;
+    function pushU(u){
+      if(u&&!seen[u]){seen[u]=1;list.push(u);}
+      var mu=pkmRepoMirror(u);
+      if(mu&&!seen[mu]){seen[mu]=1;list.push(mu);}
+    }
+    var m0=pkmRepoMirror(cur);
+    if(m0&&!seen[m0]){seen[m0]=1;list.push(m0);}
+    var sm=cur.match(/\/([^\/]+)\.png$/i);
+    var curSlug=sm?sm[1].toLowerCase():'';
+    var bs=curSlug?spriteMapBase(curSlug):'';
+    if(bs&&bs!==curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',bs,curPkmShiny)));}
+    if(curSlug){pushU(pkmRepoFirst(pkmRepoUrl('static','showdown',curSlug,curPkmShiny)));}
+    if(curPkm&&curPkm.enname){
+      var _en=normGenderSlug(normMegaLetter(fixSlug(normSlug(String(curPkm.enname).toLowerCase()))));
+      if(_en){
+        pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_en,curPkmShiny)));
+        var _eb=spriteMapBase(_en);
+        if(_eb&&_eb!==_en)pushU(pkmRepoFirst(pkmRepoUrl('static','pokeos',_eb,curPkmShiny)));
+      }
+    }
+    el._pkmFbList=list;
+    el._pkmFbIdx=0;
   }
+  if(el._pkmFbIdx<el._pkmFbList.length){el.src=el._pkmFbList[el._pkmFbIdx++];return;}
   el.style.display='none';
 }
 var pkmLvValue=50;
@@ -5353,8 +5450,8 @@ function md5(str){
      全退到基础形态那张去。所以优先用 f.en。 */
   var fen=(f&&f.en)?String(f.en).toLowerCase():'';
   var suf=(f&&f.suffix)||'';
-  var slug=normSlug(fen)||normSlug(en+suf);
-  return pkmRepoUrl('static','pokeos',slug,shiny);
+  var slug=normGenderSlug(normMegaLetter(fixSlug(normSlug(fen)||normSlug(en+suf))));
+  return pkmRepoFirst(pkmRepoUrl('static','pokeos',slug,shiny));
 }
 var evolutionCache=null,evolutionLoading=false,evolutionCbs=[];
 function loadEvolution(cb){
@@ -6256,10 +6353,10 @@ function itemEnOf(name,cb){
   var n=String(name||'').trim();
   if(!n){cb&&cb('');return;}
   if(itemEnCache[n]!==undefined){cb&&cb(itemEnCache[n]);return;}
-  pkmDbLoad('item','items.json',['name','en'],function(store){
+  pkmDbLoad('item','items.json',['name','en','jp'],function(store){
     var hit=(store&&pkmDbLookup('item',itemKey(n)))||(store&&pkmDbLookup('item',n));
     var en=hit?hit.en:'';
-    itemEnCache[n]=en;
+    if(store)itemEnCache[n]=en;
     cb&&cb(en);
   });
 }
@@ -7826,11 +7923,11 @@ function doClear(target){
       var dels=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&(/^(?:pk_sprite_|pk_icon_|pk_slug_|pk_ndex_|pk_dexthumb_|pk_ps_|pk_psf_)/).test(k))dels.push(k);}dels.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});return;
     }
     if(target==='item'){
-      itemListCache=null;itemSpriteCache={};itemCache={};PKM_DB['item']=null;hudCacheDeletePrefixes(['pk_item_','pk_itemlist','pk_itemimg_','pk_gh_item']);
+      itemListCache=null;itemSpriteCache={};itemCache={};itemEnCache={};itemEnSlugCache=null;PKM_DB['item']=null;hudCacheDeletePrefixes(['pk_item_','pk_itemlist','pk_itemimg_','pk_gh_item']);
       var deli=[];for(var i2=0;i2<localStorage.length;i2++){var k2=localStorage.key(i2);if(k2&&(k2.indexOf('pk_item_')===0||k2==='pk_itemlist'||k2.indexOf('pk_itemimg_')===0||k2.indexOf('pk_gh_item')===0))deli.push(k2);}deli.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});return;
     }
-    var map={mv:'pk_mv_',pm:'pk_pm_',ab:'pk_ab_',dex:'pk_dexlist',fid:'pk_fid_'};
-    var pre=target==='all'?['pk_mv_','pk_pm_','pk_ab_','pk_dexlist','pk_fid_','pk_item_','pk_itemlist','pk_itemimg_','pk_gh_','pk_sprite_','pk_icon_','pk_slug_','pk_ndex_','pk_dexthumb_','pk_ps_','pk_psf_','pk_abilist','nbtype_']:[map[target]];
+    var map={mv:['pk_mv_','pk_gh_move'],pm:['pk_pm_','pk_gh_pkm_'],ab:['pk_ab_','pk_gh_abil','pk_abilist'],dex:['pk_dexlist','pk_gh_dex'],fid:['pk_fid_']};
+    var pre=target==='all'?['pk_mv_','pk_pm_','pk_ab_','pk_dexlist','pk_fid_','pk_item_','pk_itemlist','pk_itemimg_','pk_gh_','pk_sprite_','pk_icon_','pk_slug_','pk_ndex_','pk_dexthumb_','pk_ps_','pk_psf_','pk_abilist','nbtype_']:(map[target]||[]);
     hudCacheDeletePrefixes(pre.filter(Boolean));
     var del=[];
     for(var i=0;i<localStorage.length;i++){
@@ -7839,11 +7936,11 @@ function doClear(target){
       for(var j=0;j<pre.length;j++){if(k.indexOf(pre[j])===0){del.push(k);break;}}
     }
     del.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});
-    if(target==='all'||target==='mv'){moveCache={};PKM_DB['move']=null;}
-    if(target==='all'||target==='pm')pkmCache={};
-    if(target==='all'||target==='ab'){abiCache={};PKM_DB['abil']=null;}
-    if(target==='all'||target==='dex'){dexCache=null;PKM_DB['dex']=null;}
-    if(target==='all'){itemListCache=null;itemSpriteCache={};itemCache={};pkmSpriteCache={};pkmIconCache={};pkmSlugCache={};pkmDexCache={};nearbyTypeCache={};nearbyTypePending={};PKM_DB['item']=null;}
+    if(target==='all'||target==='mv'){moveCache={};movesetCache={};PKM_DB['move']=null;}
+    if(target==='all'||target==='pm'){pkmCache={};evolutionCache=null;for(var pk in PKM_DB){if(pk.indexOf('pkm_')===0)delete PKM_DB[pk];}}
+    if(target==='all'||target==='ab'){abiCache={};abiListCache=null;PKM_DB['abil']=null;}
+    if(target==='all'||target==='dex'){dexCache=null;dexRegionCache={};PKM_DB['dex']=null;PKM_ICON_FORM_MAP=null;PKM_EN_DEX={};PKM_DEX_EN={};}
+    if(target==='all'){itemListCache=null;itemSpriteCache={};itemCache={};itemEnCache={};itemEnSlugCache=null;pkmSpriteCache={};pkmIconCache={};pkmSlugCache={};pkmDexCache={};nearbyTypeCache={};nearbyTypePending={};PKM_DB['item']=null;}
   }catch(e){}
 }
 function confirmClearModal(){
