@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.40';
+var PK_VER='6.0.41';
 /*PK_NOTICE_BEGIN
-v6.0.40 更新：
-· 岩狗狗的进化条件不再显示多余的「（特定版本无进化方式）」
+v6.0.41 更新：
+· 宝可梦详情：基础形态不再显示成「普通」，改为显示默认形态名；切换形态时顶部名字跟随当前形态
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5385,6 +5385,8 @@ function renderPkmForm(idx){
   var f=list[idx]||list[0]||{};
   var btns=document.querySelectorAll('#pkm-formbar .pkm-form-btn');
   for(var i=0;i<btns.length;i++){btns[i].classList.toggle('active',i===idx);}
+  var _hd=overlay?overlay.querySelector('.modal-head .modal-name'):null;
+  if(_hd)_hd.textContent=(f&&f.name)||(d&&d.name)||'';
   var big=document.getElementById('pkm-big');
 if(big){
   var url=pickHomeImg(idx,curPkmShiny);
@@ -5712,7 +5714,7 @@ function showPokemonInfo(name,ndex,back,en,form){
     curPkmForms=shown;
     var bar=document.getElementById('pkm-formbar');
     if(bar&&shown.length>1){
-      bar.innerHTML='<div class="pkm-forms">'+shown.map(function(f,i){return '<button class="btn-small pkm-form-btn'+(i===_start?' active':'')+'" data-form="'+i+'">'+esc(f.label)+'</button>';}).join('')+'</div>';
+      bar.innerHTML='<div class="pkm-forms">'+shown.map(function(f,i){return '<button class="btn-small pkm-form-btn'+(i===_start?' active':'')+'" data-form="'+i+'">'+esc(f.name||f.label)+'</button>';}).join('')+'</div>';
     }
   renderPkmForm(_start);
   }
