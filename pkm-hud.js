@@ -3,10 +3,11 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.46';
+var PK_VER='6.0.47';
 /*PK_NOTICE_BEGIN
-v6.0.46 更新：
-· 宝可梦详情·进化链：左边起点那格也写具体形态——基格尔德该 10％ 就写 10％、50％ 就写 50％，洛托姆、达摩狒狒、米立龙、地区形态同理
+v6.0.47 更新：
+· 图鉴补齐三种形态：哲尔尼亚斯（活跃/放松模式）、小陨星（七色核心）、古月鸟（一口吞/大口吞的样子）
+· 进化链和详情页都能点开切到这些形态
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4649,7 +4650,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261203c';
+var PKM_DATA_REV='r20261203d';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
