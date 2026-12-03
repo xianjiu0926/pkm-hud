@@ -3,10 +3,11 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.43';
+var PK_VER='6.0.44';
 /*PK_NOTICE_BEGIN
-v6.0.43 更新：
-· 宝可梦详情·进化链：超级进化、原始回归、地区形态、形态切换这类同编号的进化目标也能点开了
+v6.0.44 更新：
+· 宝可梦详情·进化链：超级进化、原始回归、地区形态、形态切换这类同编号的目标能点开了
+· 这些目标的名字改用数据里的真名：超级喷火龙X/Y、超级超梦X/Y、原始回归、达摩模式、灵兽形态、一击流/连击流等不再拼成含糊的统称
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5564,36 +5565,74 @@ function evoNameHTML(no,img,cond){
 /* 同号形态（超级进化、原始回归、地区形态、形态切换）的落点：先用 toImg 里的形态词
    （a121mega / galar144 / primal382 / zen555…）卡英文名结尾，卡不准再按显示名认，
    最后交给 pkmFormHintIdx。认不出来就回 null，宁可不给链接也不点错形态。 */
-function evoFormMeta(no,img,disp){
+function evoFormMeta(no,img,disp,cond){
   var store=PKM_DB['dex'];if(!store||!store.data)return null;
   var n=parseInt(no,10)||0;if(!n)return null;
   var list=[],i;
   for(i=0;i<store.data.length;i++){if(store.data[i].no===n)list.push(store.data[i]);}
   if(list.length<2)return null;
   function np(s){return String(s==null?'':s).replace(/（/g,'(').replace(/）/g,')').trim();}
-  /* toImg 的词最准：显示名是拼出来的（超级X 会把 X/Y/Z、一击流/连击流拼没），先卡图片 */
+  function en0(e){return String(e&&e.en||'').toLowerCase().replace(/-/g,'');}
   var hm=String(img||'').toLowerCase().match(/^([a-z][a-z_]*?)\d+([a-z]*)$/);
-  if(hm){
-    var tok=((hm[1]==='a'?'':hm[1].replace(/_+$/,''))+(hm[2]||'')).replace(/-/g,'');
-    if(tok){
-      var hit=null,dup=0;
-      for(i=0;i<list.length;i++){
-        var en=String(list[i].en||'').toLowerCase().replace(/-/g,'');
-        if(en.length>tok.length&&en.slice(-tok.length)===tok){if(!hit)hit=list[i];dup++;}
+  var tok=hm?((hm[1]==='a'?'':hm[1].replace(/_+$/,''))+(hm[2]||'')).replace(/-/g,''):'';
+  /* 1. toImg 的形态词卡英文名结尾（a121mega / galar144 / primal382 / megax…）。
+     图名只写物种名（shaymin492、zacian888）时不算数——那里没带形态信息，硬认会把方向认反。 */
+  if(tok){
+    var pure=0;
+    for(i=0;i<list.length;i++){if(en0(list[i])===tok)pure=1;}
+    if(!pure){
+      var M=[];
+      for(i=0;i<list.length;i++){var en=en0(list[i]);if(en.length>tok.length&&en.slice(-tok.length)===tok)M.push(list[i]);}
+      if(M.length===1)return M[0];
+      if(M.length>1){
+        var best=null,bestLen=0,dup=0;
+        for(i=0;i<M.length;i++){var l=en0(M[i]).length;if(!best||l<bestLen){best=M[i];bestLen=l;dup=1;}else if(l===bestLen){dup++;}}
+        if(best&&dup===1)return best;
       }
-      if(hit&&dup===1)return hit;
     }
   }
+  /* 2. 条件里写明的形态名，如「超极巨化(连击流)」：按括号词挑，多于一条时用显示名的前缀（超极巨化/超级/原始）再筛一遍 */
+  var words=String(cond||'').match(/[（(][^）)]{2,}[）)]/g)||[];
+  for(var wi=0;wi<words.length;wi++){
+    var wd=words[wi].replace(/^[（(]+|[）)]+$/g,'').trim();
+    if(wd.length<2)continue;
+    var cand=[];
+    for(i=0;i<list.length;i++){if(String(list[i].name||'').indexOf(wd)>=0)cand.push(list[i]);}
+    if(cand.length===1)return cand[0];
+    if(cand.length>1){
+      var pv='';
+      if(disp.indexOf('超极巨化')>=0)pv='超极巨化';
+      else if(disp.indexOf('超级')>=0)pv='超级';
+      else if(disp.indexOf('原始')>=0)pv='原始';
+      if(pv){
+        var c2=[];
+        for(i=0;i<cand.length;i++){if(String(cand[i].name||'').indexOf(pv)>=0)c2.push(cand[i]);}
+        if(c2.length===1)return c2[0];
+      }
+    }
+  }
+  /* 3. 显示名正好是某个形态的全名 */
   var hn=np(disp);
   if(hn){for(i=0;i<list.length;i++){if(np(list[i].name)===hn)return list[i];}}
-  var mi=pkmFormHintIdx(list,String(img||''));
-  if(mi<0)mi=pkmFormHintIdx(list,disp);
-  return mi>=0?list[mi]:null;
+  /* 4. 显示名解析出的形态词只对上一条（灵兽、全能…） */
+  var fp=pkmFormParse(disp).form;
+  if(fp){
+    var f1=[];
+    for(i=0;i<list.length;i++){if(pkmFormParse(String(list[i].name||'')).form===fp)f1.push(list[i]);}
+    if(f1.length===1)return f1[0];
+  }
+  /* 5. 英文名含图片形态词且只有一条（dusk800 / wings800 / ultra800 这种词在中间的） */
+  if(tok){
+    var C=[];
+    for(i=0;i<list.length;i++){if(en0(list[i]).indexOf(tok)>=0)C.push(list[i]);}
+    if(C.length===1)return C[0];
+  }
+  return null;
 }
-function evoFormHTML(no,img,disp){
-  var meta=evoFormMeta(no,img,disp);
+function evoFormHTML(no,img,disp,cond){
+  var meta=evoFormMeta(no,img,disp,cond);
   if(!meta)return esc(disp);
-  return '<span class="abi-link evo-pkm" data-evo-no="'+(parseInt(no,10)||0)+'" data-evo-name="'+esc(meta.name||disp)+'" data-evo-en="'+esc(meta.en||'')+'">'+esc(disp)+'</span>';
+  return '<span class="abi-link evo-pkm" data-evo-no="'+(parseInt(no,10)||0)+'" data-evo-name="'+esc(meta.name||disp)+'" data-evo-en="'+esc(meta.en||'')+'">'+esc(meta.name||disp)+'</span>';
 }
 function evoFormName(cond,baseName){
   var s=String(cond||'');
@@ -5625,7 +5664,7 @@ function evoChainRender(chain,selfNo){
     }
     var hlFrom=(c.from===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
     var hlTo=(c.to===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
-    var toHtml='<span'+hlTo+'>'+(same?evoFormHTML(c.from,c.toImg,evoFormName(c.cond,evoName(c.from))):evoNameHTML(c.to,c.toImg,c.cond))+'</span>';
+    var toHtml='<span'+hlTo+'>'+(same?evoFormHTML(c.from,c.toImg,evoFormName(c.cond,evoName(c.from)),c.cond):evoNameHTML(c.to,c.toImg,c.cond))+'</span>';
     rows.push('<div class="evo-row">'
       +'<span class="evo-from"'+hlFrom+'>'+evoNameHTML(c.from,c.fromImg)+'</span>'
       +'<span class="evo-cond">'+(cond?esc(cond):'—')+'</span>'
