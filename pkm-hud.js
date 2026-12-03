@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.45';
+var PK_VER='6.0.46';
 /*PK_NOTICE_BEGIN
-v6.0.45 更新：
-· 宝可梦详情·进化链：支持数据层 toEn 直查目标形态，并补齐厄诡椪、太乐巴戈斯、蕾冠王、米立龙、起源帝牙卢卡/帕路奇亚及美洛耶塔/坚盾剑怪/胡帕/莫鲁贝可反向切换的同编号形态点击与真名显示
+v6.0.46 更新：
+· 宝可梦详情·进化链：左边起点那格也写具体形态——基格尔德该 10％ 就写 10％、50％ 就写 50％，洛托姆、达摩狒狒、米立龙、地区形态同理
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4649,7 +4649,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261203b';
+var PKM_DATA_REV='r20261203c';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
@@ -5556,12 +5556,21 @@ function evoNoMeta(no,img,cond,enHint){
   for(i=1;i<list.length;i++){if(String(list[i].en||'').length<String(best.en||'').length)best=list[i];}
   return best;
 }
-function evoNameHTML(no,img,cond,enHint){
+function evoNameHTML(no,img,cond,enHint,showForm){
   var n=parseInt(no,10)||0;
   if(!n)return esc(evoName(no));
   var meta=evoNoMeta(n,img,cond,enHint);
   var show=pkmNoName(n)||evoName(no);
-  return '<span class="abi-link evo-pkm" data-evo-no="'+n+'" data-evo-name="'+esc((meta&&meta.name)||show)+'" data-evo-en="'+esc((meta&&meta.en)||'')+'">'+esc(show)+'</span>';
+  /* showForm：进化链左边那一格，认得出是哪一形态就写形态名（10％就10％，50％就50％）。
+     先看数据层的 fromEn；没有就用「图名卡英文名」那套严格认法（不带条件文字，
+     条件写的是怎么变、不是从哪来）；都认不出就退回基础名，不硬凑。
+     右边的目标格仍写基础名，免得普通进化也拖一串括号。 */
+  var disp=show;
+  if(showForm){
+    var fm=enHint?meta:evoFormMeta(n,img,'','',null,null);
+    if(fm&&fm.name)disp=fm.name;
+  }
+  return '<span class="abi-link evo-pkm" data-evo-no="'+n+'" data-evo-name="'+esc((meta&&meta.name)||show)+'" data-evo-en="'+esc((meta&&meta.en)||'')+'">'+esc(disp)+'</span>';
 }
 /* 同号形态（超级进化、原始回归、地区形态、形态切换）的落点：
    0) 优先按数据层 toEn 精确直查；
@@ -5699,7 +5708,7 @@ function evoChainRender(chain,selfNo){
     var hlTo=(c.to===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
     var toHtml='<span'+hlTo+'>'+(same?evoFormHTML(c.from,c.toImg,evoFormName(c.cond,evoName(c.from)),c.cond,c.toEn,c.fromImg):evoNameHTML(c.to,c.toImg,c.cond,c.toEn))+'</span>';
     rows.push('<div class="evo-row">'
-      +'<span class="evo-from"'+hlFrom+'>'+evoNameHTML(c.from,c.fromImg,'',c.fromEn)+'</span>'
+      +'<span class="evo-from"'+hlFrom+'>'+evoNameHTML(c.from,c.fromImg,'',c.fromEn,1)+'</span>'
       +'<span class="evo-cond">'+(cond?esc(cond):'—')+'</span>'
       +'<span class="evo-to">'+toHtml+'</span>'
       +'</div>');
