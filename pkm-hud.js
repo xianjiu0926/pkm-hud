@@ -3,11 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.0.42';
+var PK_VER='6.0.43';
 /*PK_NOTICE_BEGIN
-v6.0.42 更新：
-· 宝可梦详情：基础形态显示默认形态名，切换形态时顶部名字跟随
-· 修复形态叫声映射异步返回时可能串改其他弹窗标题的问题
+v6.0.43 更新：
+· 宝可梦详情·进化链：超级进化、原始回归、地区形态、形态切换这类同编号的进化目标也能点开了
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -5562,6 +5561,40 @@ function evoNameHTML(no,img,cond){
   var show=pkmNoName(n)||evoName(no);
   return '<span class="abi-link evo-pkm" data-evo-no="'+n+'" data-evo-name="'+esc((meta&&meta.name)||show)+'" data-evo-en="'+esc((meta&&meta.en)||'')+'">'+esc(show)+'</span>';
 }
+/* 同号形态（超级进化、原始回归、地区形态、形态切换）的落点：先用 toImg 里的形态词
+   （a121mega / galar144 / primal382 / zen555…）卡英文名结尾，卡不准再按显示名认，
+   最后交给 pkmFormHintIdx。认不出来就回 null，宁可不给链接也不点错形态。 */
+function evoFormMeta(no,img,disp){
+  var store=PKM_DB['dex'];if(!store||!store.data)return null;
+  var n=parseInt(no,10)||0;if(!n)return null;
+  var list=[],i;
+  for(i=0;i<store.data.length;i++){if(store.data[i].no===n)list.push(store.data[i]);}
+  if(list.length<2)return null;
+  function np(s){return String(s==null?'':s).replace(/（/g,'(').replace(/）/g,')').trim();}
+  /* toImg 的词最准：显示名是拼出来的（超级X 会把 X/Y/Z、一击流/连击流拼没），先卡图片 */
+  var hm=String(img||'').toLowerCase().match(/^([a-z][a-z_]*?)\d+([a-z]*)$/);
+  if(hm){
+    var tok=((hm[1]==='a'?'':hm[1].replace(/_+$/,''))+(hm[2]||'')).replace(/-/g,'');
+    if(tok){
+      var hit=null,dup=0;
+      for(i=0;i<list.length;i++){
+        var en=String(list[i].en||'').toLowerCase().replace(/-/g,'');
+        if(en.length>tok.length&&en.slice(-tok.length)===tok){if(!hit)hit=list[i];dup++;}
+      }
+      if(hit&&dup===1)return hit;
+    }
+  }
+  var hn=np(disp);
+  if(hn){for(i=0;i<list.length;i++){if(np(list[i].name)===hn)return list[i];}}
+  var mi=pkmFormHintIdx(list,String(img||''));
+  if(mi<0)mi=pkmFormHintIdx(list,disp);
+  return mi>=0?list[mi]:null;
+}
+function evoFormHTML(no,img,disp){
+  var meta=evoFormMeta(no,img,disp);
+  if(!meta)return esc(disp);
+  return '<span class="abi-link evo-pkm" data-evo-no="'+(parseInt(no,10)||0)+'" data-evo-name="'+esc(meta.name||disp)+'" data-evo-en="'+esc(meta.en||'')+'">'+esc(disp)+'</span>';
+}
 function evoFormName(cond,baseName){
   var s=String(cond||'');
   if(s.indexOf('超级进化')>=0)return '超级'+baseName;
@@ -5592,7 +5625,7 @@ function evoChainRender(chain,selfNo){
     }
     var hlFrom=(c.from===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
     var hlTo=(c.to===selfN)?' style="color:var(--pk-blue);font-weight:700"':'';
-    var toHtml='<span'+hlTo+'>'+(same?esc(evoFormName(c.cond,evoName(c.from))):evoNameHTML(c.to,c.toImg,c.cond))+'</span>';
+    var toHtml='<span'+hlTo+'>'+(same?evoFormHTML(c.from,c.toImg,evoFormName(c.cond,evoName(c.from))):evoNameHTML(c.to,c.toImg,c.cond))+'</span>';
     rows.push('<div class="evo-row">'
       +'<span class="evo-from"'+hlFrom+'>'+evoNameHTML(c.from,c.fromImg)+'</span>'
       +'<span class="evo-cond">'+(cond?esc(cond):'—')+'</span>'
