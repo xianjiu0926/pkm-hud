@@ -3,14 +3,12 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.2';
+var PK_VER='6.1.3';
 /*PK_NOTICE_BEGIN
-v6.1.2 更新：
-· 修复搭档倾向在全角竖线「｜」或非标准方向别名下解析/保存异常的问题，并防快速切换宝可梦时的异步串弹窗
-· 为搭档培育方向保存与进化开关补齐资产锁保护，避免改动冷存或锁定中的宝可梦
-· 修复气场仅 1 个有效槽且当前启用槽为空时缺少切换按钮的问题
-· 修复同行好感度匹配在同名/前缀相近 NPC 下可能张冠李戴的问题
-· 补齐战场各方（活力/气场/战术）、个人信息（出身/服装）、赛程及纯分隔符下的「无」/「-」空态过滤
+v6.1.3 更新：
+· 修复战场字段（规则/场景/场上/各方）为「无」或「-」占位符时误判为战斗中，导致非战斗状态下气场无法切换且战场页残留空卡片的问题
+· 补齐任务（主线/传说/支线）与世界动态（附近遭遇/地区新闻/区域动态）的「无」/「-」空态过滤
+· 修复在独立背包页丢弃道具或撤销待执行操作后，已打开的独立页面列表未同步刷新的问题
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -3543,7 +3541,20 @@ function parseAura(raw){raw=String(raw||'').trim();var out={slots:[],active:1,ra
 function auraActiveSlot(ap){for(var i=0;i<ap.slots.length;i++){if(ap.slots[i].n===ap.active)return ap.slots[i];}return null;}
 function auraNonEmptyCount(ap){var c=0;ap.slots.forEach(function(s){if(!s.empty)c++;});return c;}
 function auraRebuild(ap,active){var slots=[];for(var n=1;n<=5;n++){var found=null;for(var i=0;i<ap.slots.length;i++){if(ap.slots[i].n===n){found=ap.slots[i];break;}}if(found&&!found.empty)slots.push(n+'.'+found.text);else slots.push(n+'.空');}return slots.join('‖')+'‖启用'+active;}
-function inBattle(){var b=stat_data.战场||{};if(!b)return false;if(b.规则||b.场景)return true;var f=b.场上||{};if(Object.keys(f).length)return true;var s=b.各方||{};return Object.keys(s).length>0;}
+function btHasText(v){var s=String(v==null?'':v).trim();return !!s&&s!=='无'&&s!=='-';}
+function btSideHasContent(v){
+  var segs=String(v||'').split(/[｜|]/).map(function(x){return x.trim();}).filter(Boolean);
+  for(var i=0;i<segs.length;i++){
+    var s=segs[i];
+    if(/^活力\s*[：:]/.test(s)){var _vv=s.replace(/^活力\s*[：:]\s*/,'').trim();if(_vv&&!/^(无|-)$/.test(_vv))return true;continue;}
+    if(/^气场\s*[：:]/.test(s)){var _va=s.replace(/^气场\s*[：:]\s*/,'').trim();if(_va&&!/^(无|-)$/.test(_va))return true;continue;}
+    if(/^战术\s*[：:]/.test(s)){var _vt=s.replace(/^战术\s*[：:]\s*/,'').trim();if(_vt&&!/^(无|-)$/.test(_vt))return true;continue;}
+    if(/^队列\s*\d+\s*[.．、]/.test(s))return true;
+    if(/^(后备|已换下|已倒下|机制)/.test(s)){if(!/^(已换下|已倒下)\s*[：:]\s*无\s*$/.test(s))return true;continue;}
+  }
+  return false;
+}
+function inBattle(){var b=stat_data.战场||{};if(!b)return false;if(btHasText(b.规则)||btHasText(b.场景))return true;var f=b.场上||{},fk=Object.keys(f);for(var i=0;i<fk.length;i++){if(btHasText(f[fk[i]]))return true;}var s=b.各方||{},sk=Object.keys(s);for(var j=0;j<sk.length;j++){if(btSideHasContent(s[sk[j]]))return true;}return false;}
 function auraRowHTML(){var ap=parseAura((stat_data.训练家||{}).气场||'');var cnt=auraNonEmptyCount(ap);if(!cnt)return '<div class="info-row block" id="aura-entry"><span class="k">气场</span><span class="v"><span class="dim">无</span></span></div>';var act=auraActiveSlot(ap);var actEmpty=!act||act.empty;var cycle='';if(cnt>1||actEmpty){cycle=inBattle()?' <span class="badge-region" id="aura-busy" title="战斗中无法切换气场">战斗中</span>':' <span class="badge-region" id="aura-cycle" title="点击切换气场">'+esc(actEmpty?'未启用':(ap.active+' 号'))+' ⇄</span>';}var body=!actEmpty?'<div class="aura-line">'+esc(act.text)+'</div>':'<span class="dim">无</span>';return '<div class="info-row block" id="aura-entry"><span class="k">气场'+cycle+'</span><span class="v">'+body+'</span></div>';}
 function auraPickerHTML(){var ap=parseAura((stat_data.训练家||{}).气场||'');var rows=ap.slots.map(function(s){var cls='aura-slot'+(s.n===ap.active?' active':'')+(s.empty?' empty':'');var body=s.empty?'<span class="dim">空</span>':esc(s.text);var dot=s.n===ap.active?'●':'○';return '<div class="'+cls+'" data-aura="'+s.n+'"><span class="aura-n">'+dot+' '+s.n+' 号</span><div class="aura-body">'+body+'</div></div>';}).join('');return '<div class="modal"><div class="modal-head"><div class="modal-name">选择气场</div><button class="close" data-close>✕</button></div><div class="modal-body"><div class="aura-list">'+rows+'</div><div class="dim" style="font-size:.72rem;margin-top:8px">点击气场即启用（当前 ● 为生效气场）</div></div></div>';}
 function openAuraPicker(){if(inBattle()){hudMsg('战斗中无法切换气场');return;}clearBack();overlay.innerHTML=auraPickerHTML();overlay.classList.add('open');}
@@ -4404,8 +4415,8 @@ function bindMapViewer(wrap){
 var activeBox='1';var nearbyOpen=false;var foldState={};function foldHTML(key,label,fn){var open=!!foldState[key];return '<div class="fold-box"><div class="fold-head" data-fold="'+key+'"><span>'+label+'</span><span class="fold-arrow">'+(open?'▾':'▸')+'</span></div>'+(open?'<div class="fold-body">'+fn()+'</div>':'')+'</div>';}function bagPlainHTML(){var tabs=bagCategories().map(function(c){return '<button class="bag-tab'+(c.key===activeBag?' active':'')+'" data-bag="'+c.key+'" title="'+esc(c.key)+'">'+bagCatIcon(c)+'</button>';}).join('');return '<div class="fold-inner"><div class="bag-tabs">'+tabs+'</div><div class="bag-list" id="bag-list">'+bagItemsHTML()+'</div></div>';}function relPlainHTML(){var rel=stat_data.人际关系||{};var ks=Object.keys(rel);if(!ks.length)return '<div class="fold-inner"><div class="empty">暂无</div></div>';return '<div class="fold-inner">'+ks.map(function(k){var val=rel[k];var score=(typeof val==='object'&&val)?num(val.好感度,0):(typeof val==='number'?val:0);return '<div class="rel-item"><span class="rel-name'+(relHasPortrait(k)?' rel-click" data-rel="'+esc(k)+'"':'"')+'>'+esc(k)+'</span><div class="rel-bar"><div class="rel-fill" style="width:'+Math.max(0,Math.min(100,score))+'%"></div></div><span class="rel-val">'+score+'</span></div>';}).join('')+'</div>';}
 function quickHTML(){var Q=[['box','q-box',pkmRepoFirst(PKM_DATA_BASE+'UI/ui/盒子.png'),'盒子'],['pokedex','q-pokedex',pkmRepoFirst(PKM_DATA_BASE+'UI/ui/图鉴.png'),'图鉴'],['breeding','q-breeding',pkmRepoFirst(PKM_DATA_BASE+'UI/ui/繁育.png'),'繁育'],['typechart','q-typechart','⚡','克制表'],['map','q-map',pkmRepoFirst(PKM_DATA_BASE+'UI/ui/地图.png'),'地图']];return '<div class="quick-bar">'+Q.map(function(q){var sz=getIconSize(q[1]);var ic=q[2].indexOf('http')===0?'<img src="'+esc(q[2])+'" referrerpolicy="origin" style="width:'+sz+'px;height:'+sz+'px;object-fit:contain;image-rendering:pixelated">':'<span class="quick-emoji" style="font-size:'+sz+'px">'+q[2]+'</span>';return '<span class="menu-item quick-chip" data-page="'+q[0]+'">'+ic+q[3]+'</span>';}).join('')+'</div>';}function homeFoldHTML(){return foldHTML('bagfold','<span style="display:inline-flex;align-items:center;gap:4px"><img src="'+pkmRepoFirst(PKM_DATA_BASE+'UI/ui/背包.png')+'" style="width:18px;height:18px;object-fit:contain;image-rendering:pixelated">背包</span>',bagPlainHTML)+foldHTML('relfold','💬 人际关系 <span class="rel-settings" data-rel-settings title="给角色配图">📷</span>',relPlainHTML);}function boxHTML(){var box=stat_data.盒子||{};var keys=Object.keys(box);if(!keys.length)return frame('<span>盒子</span><button class="btn-small" data-box-new style="display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 7px;font-size:.7rem;line-height:1.3">＋ 新建盒子</button>','<div class="empty">这里是空的</div>');if(!box[activeBox])activeBox=keys[0];var sel='<select class="box-select" id="box-select" style="float:left;margin-bottom:5px;min-width:0;width:auto;max-width:100%">'+keys.map(function(k){return '<option value="'+esc(k)+'"'+(k===activeBox?' selected':'')+'>'+esc(String(k).replace(/^盒子/,''))+'</option>';}).join('')+'</select>';var pokemons=box[activeBox]||{};var entries=Object.keys(pokemons).filter(function(s){var p=pokemons[s];return p&&p.名字&&p.名字!=='空';}).map(function(s){return{slot:s,data:pokemons[s]};});var cells=entries.length?entries.map(function(e){var p=e.data;var img=pkImgHTML(p.名字,p.图标,(p.是否闪光||/闪光|閃光/.test(String(p.名字||''))),'box-icon');return '<div class="box-cell" data-box="'+esc(activeBox)+'" data-slot="'+esc(e.slot)+'">'+img+'<div class="box-name">'+esc(pkmHideNamePrefix(p.昵称||p.名字))+'</div></div>';}).join(''):'<div class="empty">这里是空的</div>';return frame('<span>盒子</span><button class="btn-small" data-box-new style="display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 7px;font-size:.7rem;line-height:1.3">＋ 新建盒子</button><button class="btn-small" data-box-del style="display:inline-block;vertical-align:middle;margin-left:4px;padding:2px 7px;font-size:.7rem;line-height:1.3;background:rgba(150,50,50,.65);border-color:#c06060">删除盒子</button>',sel+'<div class="box-grid">'+cells+'</div>');}
 
-function tasksHTML(){var t=stat_data.任务||{},html='';if(t.主线)html+='<div class="task-item"><span class="task-tag main">主线</span><div class="task-text">'+esc(t.主线)+'</div></div>';if(t.传说)html+='<div class="task-item"><span class="task-tag legend">传说</span><div class="task-text">'+esc(t.传说).split(/[；;\n]/).join('<br>')+'</div></div>';if(t.支线)html+='<div class="task-item"><span class="task-tag random">支线</span><div class="task-text">'+esc(t.支线).split(/[；;\n]/).join('<br>')+'</div></div>';if(!html)html='<div class="empty">暂无任务</div>';return frameP('任务',html);}
-function worldHTML(){var w=stat_data.世界事件||{},html='';function ln(v){return esc(String(v||'')).split(/[；;]/).join('<br>');}if(w.附近遭遇)html+='<div class="event-item"><span class="event-type">📍 附近遭遇</span><p>'+ln(w.附近遭遇)+'</p></div>';if(w.地区新闻)html+='<div class="event-item"><span class="event-type">📰 地区新闻</span><p>'+ln(w.地区新闻)+'</p></div>';if(w.区域动态)html+='<div class="event-item"><span class="event-type">🌍 区域动态</span><p>'+ln(w.区域动态)+'</p></div>';if(!html)html='<div class="empty">暂无世界事件</div>';return '<div class="info-frame world-frame plain-frame"><div class="info-inner"><div class="info-title">世界动态</div>'+html+'</div></div>';}
+function tasksHTML(){var t=stat_data.任务||{},html='';if(btHasText(t.主线))html+='<div class="task-item"><span class="task-tag main">主线</span><div class="task-text">'+esc(t.主线)+'</div></div>';if(btHasText(t.传说))html+='<div class="task-item"><span class="task-tag legend">传说</span><div class="task-text">'+esc(t.传说).split(/[；;\n]/).join('<br>')+'</div></div>';if(btHasText(t.支线))html+='<div class="task-item"><span class="task-tag random">支线</span><div class="task-text">'+esc(t.支线).split(/[；;\n]/).join('<br>')+'</div></div>';if(!html)html='<div class="empty">暂无任务</div>';return frameP('任务',html);}
+function worldHTML(){var w=stat_data.世界事件||{},html='';function ln(v){return esc(String(v||'')).split(/[；;]/).join('<br>');}if(btHasText(w.附近遭遇))html+='<div class="event-item"><span class="event-type">📍 附近遭遇</span><p>'+ln(w.附近遭遇)+'</p></div>';if(btHasText(w.地区新闻))html+='<div class="event-item"><span class="event-type">📰 地区新闻</span><p>'+ln(w.地区新闻)+'</p></div>';if(btHasText(w.区域动态))html+='<div class="event-item"><span class="event-type">🌍 区域动态</span><p>'+ln(w.区域动态)+'</p></div>';if(!html)html='<div class="empty">暂无世界事件</div>';return '<div class="info-frame world-frame plain-frame"><div class="info-inner"><div class="info-title">世界动态</div>'+html+'</div></div>';}
 function relHTML(){var rel=stat_data.人际关系||{};var entries=Object.entries(rel);if(!entries.length)return frame('人际关系','<div class="empty">暂无</div>');var html=entries.map(function(kv){var val=kv[1];var score=(typeof val==='object'&&val)?num(val.好感度,0):(typeof val==='number'?val:0);return '<div class="rel-item"><span class="rel-name'+(relHasPortrait(kv[0])?' rel-click" data-rel="'+esc(kv[0])+'"':'"')+'>'+esc(kv[0])+'</span><div class="rel-bar"><div class="rel-fill" style="width:'+Math.max(0,Math.min(100,score))+'%"></div></div><span class="rel-val">'+score+'</span></div>';}).join('');return frame('人际关系 <button class="btn-small" data-rel-del-open style="display:inline-block;vertical-align:middle;margin-left:8px;padding:2px 7px;font-size:.7rem;line-height:1.3;background:rgba(150,50,50,.65);border-color:#c06060">删除</button>',html);}
 function relPortraitUrl(name){var s=relNormName(name);if(!s)return '';return pkmRepoFirst(PKM_DATA_BASE+'人物立绘/'+s+'/'+s+'.png');}
 function showRelPortrait(name){var s=relNormName(name);if(!s)return;clearBack();var user=relUserPortrait(name);var img;if(user){img=hudDiyImgTag(user,'referrerpolicy="origin" alt="'+esc(name)+'" style="max-width:100%;max-height:72vh;object-fit:contain" onerror="this.style.display=\'none\';this.insertAdjacentHTML(\'afterend\',\'<div class=empty>图片加载失败</div>\')"');}else{var url=relPortraitUrl(name);var mirror=pkmRepoMirror(url);var mAttr=mirror?(' data-m="'+esc(mirror)+'"'):'';img='<img src="'+esc(url)+'"'+mAttr+' referrerpolicy="origin" alt="'+esc(name)+'" style="max-width:100%;max-height:72vh;object-fit:contain" onerror="if(this.dataset.m){var m=this.dataset.m;this.dataset.m=\'\';this.src=m;}else{this.style.display=\'none\';this.insertAdjacentHTML(\'afterend\',\'<div class=empty>暂无立绘</div>\')}">';}overlay.innerHTML='<div class="modal"><div class="modal-head"><div class="modal-name">'+esc(name)+'</div><button class="close" data-close>✕</button></div><div class="modal-body" style="text-align:center;padding:14px">'+img+'</div></div>';overlay.classList.add('open');hudResolvePkidbImages(overlay);}
@@ -4565,6 +4576,7 @@ function btAbiLink(n){n=String(n||'').trim();if(!n||n==='无')return esc(n);retu
   if(tactic)body+='<div class="bt-tactic"><span class="bt-k">战术</span>'+esc(tactic)+'</div>';
   if(cards.length)body+='<div class="bt-grid">'+cards.map(btQueueCard).join('')+'</div>';
   if(meta.length)body+='<div class="bt-meta">'+meta.map(function(m){return '<span>'+esc(m)+'</span>';}).join('')+'</div>';
+  if(!body)return '';
   var trn=relNormName(k);
   var trc=trn&&relHasPortrait(trn);
   var trh=trc?'<span class="rel-click" data-rel="'+esc(trn)+'">'+esc(k)+'</span>':esc(k);
@@ -4572,7 +4584,7 @@ function btAbiLink(n){n=String(n||'').trim();if(!n||n==='无')return esc(n);retu
 }
 var PKM_BT_SPEEDS=['1回合','2回合','3回合','快速'];
 function btSpeedHTML(){
-  var cur=String((stat_data.环境||{}).战斗推进||'1回合');
+  var cur=String((stat_data.环境||{}).战斗推进||'1回合').trim();
   if(PKM_BT_SPEEDS.indexOf(cur)<0)cur='1回合';
   var btns=PKM_BT_SPEEDS.map(function(v){
     var on=v===cur;
@@ -4583,11 +4595,11 @@ function btSpeedHTML(){
 function battleHTML(){
   var b=stat_data.战场||{},body='';
   function ln(v){return esc(String(v||'')).split(/[｜|]/).join('<br>');}
-  var f=b.场上||{},fk=Object.keys(f),sy=b.各方||{},sk=Object.keys(sy);
-  if(b.规则)body+='<div class="bt-rule">'+ln(b.规则)+'</div>';
-  if(b.场景)body+='<div class="bt-scene">'+ln(b.场景)+'</div>';
+  var f=b.场上||{},fk=Object.keys(f).filter(function(k){return btHasText(f[k]);}),sy=b.各方||{},sk=Object.keys(sy);
+  if(btHasText(b.规则))body+='<div class="bt-rule">'+ln(b.规则)+'</div>';
+  if(btHasText(b.场景))body+='<div class="bt-scene">'+ln(b.场景)+'</div>';
   if(fk.length)body+='<div class="bt-grid">'+fk.map(function(k){return btCard(k,f[k]);}).join('')+'</div>';
-  if(sk.length)body+=sk.map(function(k){return btSideHTML(k,sy[k]);}).join('');
+  if(sk.length)body+=sk.map(function(k){return btSideHTML(k,sy[k]);}).filter(Boolean).join('');
   if(!body)body='<div class="bt-empty">当前没有正在进行的战斗</div>';
   return '<div class="info-frame battle-frame"><div class="info-inner"><div class="info-title">战场</div><div class="battle-list">'+btSpeedHTML()+body+'</div></div></div>';
 }
@@ -8485,6 +8497,10 @@ function hudRemoveAction(id){
   try{pkmHudPersistStatData();}catch(e){}
   hudRefreshInjection();
   render(); resizeFrame();
+  if(pageOverlay&&pageOverlay.classList.contains('open')){
+    if(currentPageKey==='bag'){var _bl=pageOverlay.querySelector('#bag-list');if(_bl){_bl.innerHTML=bagItemsHTML();resolveItemImgs(pageOverlay);}}
+    else if(currentPageKey==='box'||currentPageKey==='rel'){try{openPage(currentPageKey);}catch(e){}}
+  }
 }
 
 function bindHudCmdBar(){}
@@ -8898,6 +8914,10 @@ function discardBagItem(name,count){
   addBagItem(name,cnt,keepIcon,keepType);
 }, '丢弃背包中的'+name+'×'+cnt+'。');
   render(); resizeFrame();
+  if(pageOverlay&&pageOverlay.classList.contains('open')&&currentPageKey==='bag'){
+    var _bl=pageOverlay.querySelector('#bag-list');
+    if(_bl){_bl.innerHTML=bagItemsHTML();resolveItemImgs(pageOverlay);}
+  }
   hudMsg('已丢弃《'+name+'》×'+cnt);
 }
 function discardBagItemAsk(name){
