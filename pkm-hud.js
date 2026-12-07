@@ -3,11 +3,11 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.5';
+var PK_VER='6.1.6';
 /*PK_NOTICE_BEGIN
-v6.1.5 更新：
-· 「同行」移到劲敌页，与劲敌同区显示（目标 / 眼下 / 好感度）
-· 名字带「搭档」但还没有加点时，搭档倾向显示「已觉醒·加点待写入」，不再显示成「未觉醒」
+v6.1.6 更新：
+· 搭档档位按新规则对齐：档位上限改为 440 / 480 / 510 / 540 / 550（按可命令等级）
+· 原种族值达到档位上限的宝可梦，可加点改为显示对应的额外值 +15 / +20 / +30 / +40 / +50
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -7024,7 +7024,8 @@ function showNatureInfo(name){
 /* ── 搭档加点：可加点 = 档位(按可命令等级) − 种族值合计 ── */
 var PKM_PT_KEYS=[['hp','HP'],['atk','物攻'],['def','物防'],['spa','特攻'],['spd','特防'],['spe','速度']];
 function ptLabelOf(s){s=String(s||'');return s==='HP'?'H P':s;}
-function pkmPartnerTier(lv){var v=num(lv,0);if(v>=70)return 600;if(v>=55)return 570;if(v>=44)return 540;if(v>=29)return 510;return 460;}
+function pkmPartnerTier(lv){var v=num(lv,0);if(v>=70)return 550;if(v>=55)return 540;if(v>=44)return 510;if(v>=29)return 480;return 440;}
+function pkmPartnerBonus(lv){var v=num(lv,0);if(v>=70)return 50;if(v>=55)return 40;if(v>=44)return 30;if(v>=29)return 20;return 15;}
 function ptSplitRaw(v){var s=String(v==null?'':v),m=s.match(/[｜|]/);if(!m)return{stats:s.trim(),dir:''};return{stats:s.slice(0,m.index).trim(),dir:s.slice(m.index+1).trim()};}
 function ptDirOf(v){return ptSplitRaw(v).dir.replace(/^方向\s*[：:]\s*/,'').trim();}
 function ptStatsOf(v){return ptSplitRaw(v).stats;}
@@ -7097,12 +7098,13 @@ function pkmPartnerInputClamp(el){
 }
 function pkmPartnerInfo(partnerStr,stats){
   var cmd=num((stat_data.训练家||{}).可命令等级,10);
-  var tier=pkmPartnerTier(cmd);
+  var tier=pkmPartnerTier(cmd),bonus=pkmPartnerBonus(cmd);
   var base=stats?pkmStatSum(stats):0;
-  var cap=base>0?Math.max(0,tier-base):0;
+  var over=base>0&&base>=tier;
+  var cap=base>0?(over?bonus:Math.max(0,tier-base)):0;
   var pts=pkmPartnerParse(partnerStr);
   var used=pkmStatSum(pts);
-  return {cmd:cmd,tier:tier,base:base,cap:cap,pts:pts,used:used,left:cap-used};
+  return {cmd:cmd,tier:tier,bonus:bonus,over:over,base:base,cap:cap,pts:pts,used:used,left:cap-used};
 }
 function pkmPartnerStats(name,cb,en){
   name=String(name||'').trim();
@@ -7196,7 +7198,7 @@ function pkmPartnerDraw(box,stats,card){
   }
   if(!hasStat)chips='<span class="dim" style="font-size:.78rem">'+(/^(搭档|搭檔)/.test(String((card&&card.species)||''))?'已觉醒，加点待 AI 写入':'未觉醒（加点由 AI 在觉醒/累计时写入）')+'</span>';
   else if(!chips)chips='<span class="dim" style="font-size:.78rem">全 +0</span>';
-  var capLine=info.base?('档位 '+info.tier+'｜种族值 '+info.base+'｜可加 '+info.cap+'<br>已用 <b data-pt-used>'+info.used+'</b>｜剩 <b data-pt-left style="'+(info.left<0?'color:#ff8a8a':'')+'">'+info.left+'</b>'):'<span class="dim">读不到这只的种族值，档位信息暂缺（不影响改方向）</span>';
+  var capLine=info.base?('档位上限 '+info.tier+'｜原种族值 '+info.base+'｜'+(info.over?('已超上限·额外可加 '+info.cap):('可加 '+info.cap))+'<br>已用 <b data-pt-used>'+info.used+'</b>｜剩 <b data-pt-left style="'+(info.left<0?'color:#ff8a8a':'')+'">'+info.left+'</b>'):'<span class="dim">读不到这只的种族值，档位信息暂缺（不影响改方向）</span>';
   box.innerHTML='<div style="width:100%;text-align:center;font-size:.86rem;line-height:1.9">'+capLine+'</div>'
     +'<div style="width:100%;margin-top:14px;font-size:.82rem;opacity:.78;text-align:center">培育方向（最多选 2 项）</div>'
     +'<div style="width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px">'+dirBtns+'</div>'
