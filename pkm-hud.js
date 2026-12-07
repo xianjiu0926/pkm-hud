@@ -3,11 +3,12 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.6';
+var PK_VER='6.1.7';
 /*PK_NOTICE_BEGIN
-v6.1.6 更新：
-· 搭档档位按新规则对齐：档位上限改为 440 / 480 / 510 / 540 / 550（按可命令等级）
-· 原种族值达到档位上限的宝可梦，可加点改为显示对应的额外值 +15 / +20 / +30 / +40 / +50
+v6.1.7 更新：
+· 搭档种族值查询优先匹配当前常驻形态（地区形态、洛托姆、鬃岩狼人等按各自种族值算档位，排除 Mega/极巨/原始回归等临时形态）
+· 原种族值刚好等于档位上限时，提示文案修正为「已达上限·额外可加」
+· 修复无加点前缀的「方向:A,B」与「闪光/头目+搭档」双前缀识别问题
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -7026,11 +7027,11 @@ var PKM_PT_KEYS=[['hp','HP'],['atk','物攻'],['def','物防'],['spa','特攻'],
 function ptLabelOf(s){s=String(s||'');return s==='HP'?'H P':s;}
 function pkmPartnerTier(lv){var v=num(lv,0);if(v>=70)return 550;if(v>=55)return 540;if(v>=44)return 510;if(v>=29)return 480;return 440;}
 function pkmPartnerBonus(lv){var v=num(lv,0);if(v>=70)return 50;if(v>=55)return 40;if(v>=44)return 30;if(v>=29)return 20;return 15;}
-function ptSplitRaw(v){var s=String(v==null?'':v),m=s.match(/[｜|]/);if(!m)return{stats:s.trim(),dir:''};return{stats:s.slice(0,m.index).trim(),dir:s.slice(m.index+1).trim()};}
+function ptSplitRaw(v){var s=String(v==null?'':v).trim(),m=s.match(/[｜|]/);if(!m){if(/^方向\s*[：:]/.test(s))return{stats:'',dir:s};return{stats:s,dir:''};}return{stats:s.slice(0,m.index).trim(),dir:s.slice(m.index+1).trim()};}
 function ptDirOf(v){return ptSplitRaw(v).dir.replace(/^方向\s*[：:]\s*/,'').trim();}
 function ptStatsOf(v){return ptSplitRaw(v).stats;}
 function ptHasStats(v){var st=ptStatsOf(v);return !!(st&&/\d/.test(st));}
-function ptJoin(stats,dir){var s=String(stats||'').trim(),d=String(dir||'').trim();if(!s&&!d)return '';if(!d)return s;return s+'|方向:'+d;}
+function ptJoin(stats,dir){var s=String(stats||'').trim(),d=String(dir||'').trim();if((s==='无'||s==='-')&&d)s='';if(!s&&!d)return '';if(!d)return s;return s+'|方向:'+d;}
 function ptNormDirKey(x){
   var t=String(x||'').trim(),tl=t.toLowerCase();
   if(!t||t==='无'||t==='-')return '';
@@ -7051,13 +7052,14 @@ function ptDirNames(v){
   });
   return out;
 }
-function pkmPartnerEligible(c){return !!(c&&(/^(搭档|搭檔)/.test(String(c.species||''))||ptHasStats(c.partner)));}
+function pkmIsPartnerName(species){return /^(?:(?:霸主|頭目|头目|閃光|闪光)[\s·・:：、,，\-—_~～]*)*(?:搭档|搭檔)/.test(String(species||'').trim());}
+function pkmPartnerEligible(c){return !!(c&&(pkmIsPartnerName(c.species)||ptHasStats(c.partner)));}
 function pkmStatSum(s){s=s||{};return num(s.hp,0)+num(s.atk,0)+num(s.def,0)+num(s.spa,0)+num(s.spd,0)+num(s.spe,0);}
 function pkmPartnerParse(str){
   var out={hp:0,atk:0,def:0,spa:0,spd:0,spe:0},s=ptStatsOf(str),m;
-  var re=/(?:^|[,\s，;；｜|])(HP|物攻|物防|特攻|特防|速度|防御|攻击|速|攻|防)\s*([+\-]?)\s*(\d+)/g;
+  var re=/(?:^|[,\s，;；｜|])(HP|物攻|物防|特攻|特防|速度|防御|攻击|速|攻|防)\s*([+\-]?)\s*(\d+)/gi;
   while((m=re.exec(s))){
-    var k=m[1]==='HP'?'hp':m[1]==='特攻'?'spa':m[1]==='特防'?'spd':(m[1]==='速'||m[1]==='速度')?'spe':(m[1]==='攻'||m[1]==='攻击'||m[1]==='物攻')?'atk':'def';
+    var k=m[1].toUpperCase()==='HP'?'hp':m[1]==='特攻'?'spa':m[1]==='特防'?'spd':(m[1]==='速'||m[1]==='速度')?'spe':(m[1]==='攻'||m[1]==='攻击'||m[1]==='物攻')?'atk':'def';
     out[k]=(m[2]==='-'?-1:1)*num(m[3],0);
   }
   return out;
@@ -7106,7 +7108,7 @@ function pkmPartnerInfo(partnerStr,stats){
   var used=pkmStatSum(pts);
   return {cmd:cmd,tier:tier,bonus:bonus,over:over,base:base,cap:cap,pts:pts,used:used,left:cap-used};
 }
-function pkmPartnerStats(name,cb,en){
+function pkmPartnerStats(name,cb,en,icon){
   name=String(name||'').trim();
   if(!name){cb(null);return;}
   var ds=null;
@@ -7117,9 +7119,27 @@ function pkmPartnerStats(name,cb,en){
   }catch(e){}
   if(ds&&pkmStatSum(ds)>0){cb(ds);return;}
   en=String(en||'').trim();
+  var iconHint=String(icon||'').trim().replace(/^.*[\/\\]/,'').replace(/[?#].*$/,'');
+  function isTempForm(f){
+    if(!f)return false;
+    var fn=String(f.name||''),fe=String(f.en||'').toLowerCase(),fu=String(f.suffix||'').toLowerCase();
+    return /-(mega|gmax|primal|eternamax|ultra)(?=$|-)/.test(fe)||/-(mega|gmax|primal|eternamax|ultra)(?=$|-)/.test(fu)||/^(Mega|mega|超级|超极巨|原始)/.test(fn);
+  }
   function pickStats(d){
     var stats=null;
-    if(d&&d.forms){
+    if(d&&d.forms&&d.forms.length){
+      var hasBase=false,k;
+      for(k=0;k<d.forms.length;k++){if(d.forms[k]&&d.forms[k].base){hasBase=true;break;}}
+      function isBaseF(i){return hasBase?!!(d.forms[i]&&d.forms[i].base):(i===0);}
+      function okForm(i){return i>=0&&d.forms[i]&&!isTempForm(d.forms[i])&&d.forms[i].stats&&pkmStatSum(d.forms[i].stats)>0;}
+      var idx=-1,ti;
+      if(pkmFormParse(name).form){ti=pkmFormHintIdx(d.forms,name);if(okForm(ti))idx=ti;}
+      if(idx<0&&iconHint){ti=pkmFormHintIdx(d.forms,iconHint);if(okForm(ti)&&!isBaseF(ti))idx=ti;}
+      if(idx<0&&en){ti=pkmFormHintIdx(d.forms,en);if(okForm(ti)&&!isBaseF(ti))idx=ti;}
+      if(idx<0&&iconHint){ti=pkmFormHintIdx(d.forms,iconHint);if(okForm(ti))idx=ti;}
+      if(idx<0&&en){ti=pkmFormHintIdx(d.forms,en);if(okForm(ti))idx=ti;}
+      if(idx<0){ti=pkmFormHintIdx(d.forms,name);if(okForm(ti))idx=ti;}
+      if(idx>=0)return d.forms[idx].stats;
       for(var i=0;i<d.forms.length;i++){if(d.forms[i]&&d.forms[i].base&&d.forms[i].stats){stats=d.forms[i].stats;break;}}
       if(!stats&&d.forms[0])stats=d.forms[0].stats;
     }
@@ -7127,7 +7147,8 @@ function pkmPartnerStats(name,cb,en){
   }
   function query(n,done){
     pkmDbLoad('dex','dex-list.json',['en','name'],function(store){
-      var hit=(store&&pkmDbLookup('dex',n))||(store&&pkmDbLookupPrefix('dex',n));
+      var b=pkmFormParse(n).base||n;
+      var hit=(store&&pkmDbLookup('dex',n))||(store&&pkmDbLookup('dex',b))||(store&&pkmDbLookupPrefix('dex',b));
       var no=hit?(parseInt(hit.no,10)||0):0;
       fetchPokemon(n,no,function(d){done(pickStats(d));});
     });
@@ -7143,7 +7164,7 @@ function partnerRowHTML(v,species){
   var dirs=ptDirNames(raw),has=ptHasStats(raw),o=pkmPartnerParse(raw),chips='';
   for(var j=0;j<PKM_PT_KEYS.length;j++){var n=num(o[PKM_PT_KEYS[j][0]],0);if(n>0)chips+='<span style="display:inline-block;margin-right:5px;padding:0 6px;border-radius:8px;background:rgba(74,143,212,.25);border:1px solid var(--frame);font-size:.76rem">'+ptLabelOf(PKM_PT_KEYS[j][1])+'+'+n+'</span>';}
   var d=dirs.length?dirs.map(function(x){return '<span style="display:inline-block;margin-right:4px;font-weight:600">'+esc(x)+'</span>';}).join(''):'<span class="dim">未设</span>';
-  return '<div class="row"><span class="k">搭档倾向</span><span class="v"><span class="dim">方向</span> '+d+(has?(' <span class="dim">加点</span> '+(chips||'<span class="dim">全 +0</span>')):' <span class="dim">'+(/^(搭档|搭檔)/.test(String(species||''))?'已觉醒·加点待写入':'未觉醒')+'</span>')+'</span></div>';
+  return '<div class="row"><span class="k">搭档倾向</span><span class="v"><span class="dim">方向</span> '+d+(has?(' <span class="dim">加点</span> '+(chips||'<span class="dim">全 +0</span>')):' <span class="dim">'+(pkmIsPartnerName(species)?'已觉醒·加点待写入':'未觉醒')+'</span>')+'</span></div>';
 }
 function evoRowHTML(c){
   if(!c||(c.where!=='team'&&c.where!=='box'))return '';
@@ -7174,7 +7195,7 @@ function pkmPartnerOpen(card){
     var obj=pkmPartnerObjOf(box);
     if(obj&&pkmPartnerAutoZero(obj,pkmPartnerInfo(obj.搭档倾向,stats))&&card)card.partner=obj.搭档倾向;
     pkmPartnerDraw(box,stats,card);
-  },card&&card.enname);
+  },card&&card.enname,card&&card.icon);
 }
 function pkmPartnerDraw(box,stats,card){
   if(!box)return;
@@ -7196,9 +7217,9 @@ function pkmPartnerDraw(box,stats,card){
     var n=num(o[PKM_PT_KEYS[j][0]],0);
     if(n>0)chips+='<span style="display:inline-block;margin:0 5px 4px 0;padding:1px 7px;border-radius:9px;background:rgba(74,143,212,.25);border:1px solid var(--frame);font-size:.78rem">'+ptLabelOf(PKM_PT_KEYS[j][1])+'+'+n+'</span>';
   }
-  if(!hasStat)chips='<span class="dim" style="font-size:.78rem">'+(/^(搭档|搭檔)/.test(String((card&&card.species)||''))?'已觉醒，加点待 AI 写入':'未觉醒（加点由 AI 在觉醒/累计时写入）')+'</span>';
+  if(!hasStat)chips='<span class="dim" style="font-size:.78rem">'+(pkmIsPartnerName(card&&card.species)?'已觉醒，加点待 AI 写入':'未觉醒（加点由 AI 在觉醒/累计时写入）')+'</span>';
   else if(!chips)chips='<span class="dim" style="font-size:.78rem">全 +0</span>';
-  var capLine=info.base?('档位上限 '+info.tier+'｜原种族值 '+info.base+'｜'+(info.over?('已超上限·额外可加 '+info.cap):('可加 '+info.cap))+'<br>已用 <b data-pt-used>'+info.used+'</b>｜剩 <b data-pt-left style="'+(info.left<0?'color:#ff8a8a':'')+'">'+info.left+'</b>'):'<span class="dim">读不到这只的种族值，档位信息暂缺（不影响改方向）</span>';
+  var capLine=info.base?('档位上限 '+info.tier+'｜原种族值 '+info.base+'｜'+(info.over?((info.base>info.tier?'已超上限':'已达上限')+'·额外可加 '+info.cap):('可加 '+info.cap))+'<br>已用 <b data-pt-used>'+info.used+'</b>｜剩 <b data-pt-left style="'+(info.left<0?'color:#ff8a8a':'')+'">'+info.left+'</b>'):'<span class="dim">读不到这只的种族值，档位信息暂缺（不影响改方向）</span>';
   box.innerHTML='<div style="width:100%;text-align:center;font-size:.86rem;line-height:1.9">'+capLine+'</div>'
     +'<div style="width:100%;margin-top:14px;font-size:.82rem;opacity:.78;text-align:center">培育方向（最多选 2 项）</div>'
     +'<div style="width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px">'+dirBtns+'</div>'
