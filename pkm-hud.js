@@ -3,12 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.7';
+var PK_VER='6.1.8';
 /*PK_NOTICE_BEGIN
-v6.1.7 更新：
-· 搭档种族值查询优先匹配当前常驻形态（地区形态、洛托姆、鬃岩狼人等按各自种族值算档位，排除 Mega/极巨/原始回归等临时形态）
-· 原种族值刚好等于档位上限时，提示文案修正为「已达上限·额外可加」
-· 修复无加点前缀的「方向:A,B」与「闪光/头目+搭档」双前缀识别问题
+v6.1.8 更新：
+· 21 个招式改用官方现行中文译名（断头钳→极落钳、鬼火→磷火、自爆→玉石俱碎、空气斩→空气之刃等），旧名作为别名照样能查
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4787,7 +4785,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261203d';
+var PKM_DATA_REV='r20261209a';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
