@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.8';
+var PK_VER='6.1.9';
 /*PK_NOTICE_BEGIN
-v6.1.8 更新：
-· 21 个招式改用官方现行中文译名（断头钳→极落钳、鬼火→磷火、自爆→玉石俱碎、空气斩→空气之刃等），旧名作为别名照样能查
+v6.1.9 更新：
+· 附近宝可梦的神兽/异兽/幻兽判定加上按图标名（英文名）识别：中文名写错、写成旧译名、或用繁体，也能认出来；普通、闪光的宝可梦照样走这套判定
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -3933,7 +3933,39 @@ function resolveNearbyTypes(scope){
 }
 var NEARBY_SPECIAL={};
 var nearbySpecialPromise=null;
-function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL={};for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
+var NEARBY_SPECIAL_NORM=null;
+function nearbySpecialNormKey(s){return String(s==null?'':s).toLowerCase().replace(/[\s·・•：:（）()\-—_~～.。]/g,'');}
+function nearbySpecialIndex(){if(NEARBY_SPECIAL_NORM)return NEARBY_SPECIAL_NORM;var m={},any=false;for(var k in NEARBY_SPECIAL){var nk=nearbySpecialNormKey(k);if(nk&&!m[nk]){m[nk]=NEARBY_SPECIAL[k];any=true;}}if(any)NEARBY_SPECIAL_NORM=m;return m;}
+/* 稀有分类：中文名 → 英文名 → 图标名（articuno-galar / galarian-articuno 都能认出 articuno），中文名写错不影响 */
+function nearbySlugSpecialClass(slug){
+  if(!slug)return '';
+  var segs=String(slug).toLowerCase().split('-'),n=segs.length,st,len;
+  for(len=n;len>=1;len--){
+    for(st=0;st+len<=n;st++){
+      var key=segs.slice(st,st+len).join('-');
+      if(key&&NEARBY_SPECIAL[key])return NEARBY_SPECIAL[key];
+    }
+  }
+  var c=nearbySpecialIndex()[nearbySpecialNormKey(slug)];
+  return c||'';
+}
+function nearbySpecialClass(p){
+  if(!p)return '';
+  var keys=[];
+  function add(v){v=String(v==null?'':v).trim();if(v&&keys.indexOf(v)<0)keys.push(v);}
+  try{add(nearbyNormName(p.名字));}catch(e){if(p.名字)add(p.名字);}
+  var en=String(p.英文名||'').trim();
+  if(en){try{add(nearbyEnSlug(en));}catch(e){}}
+  var icon=String(p.图标||'').trim().toLowerCase().replace(/^.*[\/\\]/,'').replace(/\.(gif|png)$/,'');
+  if(icon){try{icon=normGenderSlug(normMegaLetter(icon));}catch(e){}add(icon);}
+  for(var i=0;i<keys.length;i++){
+    var k=keys[i],c=NEARBY_SPECIAL[k]||nearbySpecialIndex()[nearbySpecialNormKey(k)];
+    if(c)return c;
+    if(/^[a-z0-9]/.test(k)){c=nearbySlugSpecialClass(k);if(c)return c;}
+  }
+  return '';
+}
+function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL={};NEARBY_SPECIAL_NORM=null;for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
 function nearbyTruthy(v){if(v===true||v===1)return true;if(v===false||v===0||v==null)return false;var s=String(v).trim().toLowerCase();if(!s)return false;if(/^(?:否|false|0|no|n|普通|非闪光|非異色|非异色)$/.test(s))return false;return /^(?:是|true|1|yes|y|闪光|異色|异色|shiny)$/.test(s)||/闪光|異色|异色|shiny/.test(s);}
 function nearbyList(v){if(v==null)return [];if(Array.isArray(v))return v.map(function(x){return String(x||'').trim();}).filter(Boolean);if(typeof v==='object')return Object.keys(v).filter(function(k){return v[k];});return String(v).split(/[\/、,，|;+；]+/).map(function(x){return x.trim();}).filter(Boolean);}
 function nearbyNormalizeEntry(raw){raw=(raw&&typeof raw==='object')?raw:{};var p=Object.assign({},raw),nm=String(p.名字||p.名称||p.name||p.species||'').trim(),en=String(p.英文名||p.EnglishName||p.englishName||p.name_en||'').trim(),types=[];[p.属性1,p.类型1].some(function(x){if(String(x||'').trim()){types.push(String(x).trim());return true;}return false;});[p.属性2,p.类型2].some(function(x){if(String(x||'').trim()&&String(x).trim()!=='无'){types.push(String(x).trim());return true;}return false;});if(!types.length){var mixed=nearbyList(p.属性||p.类型||p.types);types=mixed.slice(0,2);}var tags=[];[p.状态,p.标签,p.特征,p.稀有度,p.分类,p.形态,p.特殊形态,p.form,p.tags].forEach(function(v){nearbyList(v).forEach(function(x){if(tags.indexOf(x)<0)tags.push(x);});});p.名字=nm;p.英文名=en;p.数量=Math.max(1,parseInt(p.数量||p.count||p.数量上限||1,10)||1);p.是否闪光=nearbyTruthy(p.是否闪光!=null?p.是否闪光:(p.闪光!=null?p.闪光:p.shiny));p.状态=String(p.状态||p.status||'普通');p.图标=String(p.图标||p.图片||p.icon||p.img||'');p.属性1=types[0]||'';p.属性2=types[1]||'无';p._nearbyTags=tags;return p;}
@@ -3941,7 +3973,7 @@ function nearbyNormName(name){var t=String(name||'').trim();try{if(typeof baseNa
 function nearbyTypeColor(tp){return TYPE_COLORS[String(tp||'').trim()]||'#7d95b5';}
 function nearbyHexToRgba(hex,a){hex=String(hex||'').replace('#','');if(hex.length===3)hex=hex.replace(/(.)/g,'$1$1');var n=parseInt(hex,16);if(!isFinite(n))return 'rgba(125,149,181,'+(a||1)+')';var r=(n>>16)&255,g=(n>>8)&255,b=n&255;return 'rgba('+r+','+g+','+b+','+(a==null?1:a)+')';}
 function nearbyAllText(p){p=(p&&Array.isArray(p._nearbyTags))?p:nearbyNormalizeEntry(p);return [p.名字,p.英文名,p.状态,(p._nearbyTags||[]).join(' ')].join(' ');}
-function nearbyCategoryMeta(raw){var p=nearbyNormalizeEntry(raw),nm=nearbyNormName(p.名字),txt=nearbyAllText(p),shiny=p.是否闪光||/闪光|閃光|shiny/i.test(txt),boss=/霸主|头目|頭目|首领|首領|boss|alpha/i.test(txt),mega=/(?:^|[\s·_-])mega(?:[\s·_-]|$)|\bmage\b|mega进化|mega進化|超级进化|超級進化|超进化|超進化/i.test(txt)||/^(?:Mega|mega|MAGE|mage)/.test(String(p.名字||'')),dynamax=/超极巨|超極巨|极巨化|極巨化|极巨|極巨|dynamax|gigantamax|g-max/i.test(txt),ultra=/异兽|異獸|究极异兽|究極異獸|ultra\s*beast|\bUB\b/i.test(txt)||NEARBY_SPECIAL[nm]==='ultra',mythical=/幻兽|幻獸|mythical/i.test(txt)||NEARBY_SPECIAL[nm]==='mythical',legendary=!mythical&&!ultra&&(/神兽|神獸|传说宝可梦|傳說寶可夢|legendary/i.test(txt)||NEARBY_SPECIAL[nm]==='legendary'),t1=String(p.属性1||'').trim(),t2=String(p.属性2||'').trim();if(t2==='无')t2='';if(!t1){var _nt=nearbyTypeCache[nearbyTypeCacheKeyOf(p)];if(_nt){t1=_nt.type1||'';if(!t2)t2=_nt.type2||'';}}var c1=nearbyTypeColor(t1||(legendary?'龙':'一般')),c2=t2?nearbyTypeColor(t2):c1,primary=legendary?'legendary':mythical?'mythical':ultra?'ultra':boss?'boss':mega?'mega':dynamax?'dynamax':shiny?'shiny':'normal';if(primary==='mythical'){c1='#ff78a9';c2='#b98cff';}else if(primary==='ultra'){c1='#00e5ff';c2='#7c3aed';}else if(primary==='boss'){c1='#ff9a3d';c2='#dc2626';}else if(primary==='mega'){c1='#58c8ff';c2='#8b5cf6';}else if(primary==='dynamax'){c1='#ff5cac';c2='#e11d48';}else if(primary==='shiny'){c1='#ffe47a';c2='#e6b800';}return {pokemon:p,name:nm,text:txt,legendary:legendary,mythical:mythical,ultra:ultra,boss:boss,mega:mega,dynamax:dynamax,shiny:shiny,type1:t1,type2:t2,primary:primary,accent1:c1,accent2:c2,soft1:nearbyHexToRgba(c1,.28),soft2:nearbyHexToRgba(c2,.20),glow1:nearbyHexToRgba(c1,.38),glow2:nearbyHexToRgba(c2,.28)};}
+function nearbyCategoryMeta(raw){var p=nearbyNormalizeEntry(raw),nm=nearbyNormName(p.名字),txt=nearbyAllText(p),_spc=nearbySpecialClass(p),shiny=p.是否闪光||/闪光|閃光|shiny/i.test(txt),boss=/霸主|头目|頭目|首领|首領|boss|alpha/i.test(txt),mega=/(?:^|[\s·_-])mega(?:[\s·_-]|$)|\bmage\b|mega进化|mega進化|超级进化|超級進化|超进化|超進化/i.test(txt)||/^(?:Mega|mega|MAGE|mage)/.test(String(p.名字||'')),dynamax=/超极巨|超極巨|极巨化|極巨化|极巨|極巨|dynamax|gigantamax|g-max/i.test(txt),ultra=/异兽|異獸|究极异兽|究極異獸|ultra\s*beast|\bUB\b/i.test(txt)||_spc==='ultra',mythical=/幻兽|幻獸|mythical/i.test(txt)||_spc==='mythical',legendary=!mythical&&!ultra&&(/神兽|神獸|传说宝可梦|傳說寶可夢|legendary/i.test(txt)||_spc==='legendary'),t1=String(p.属性1||'').trim(),t2=String(p.属性2||'').trim();if(t2==='无')t2='';if(!t1){var _nt=nearbyTypeCache[nearbyTypeCacheKeyOf(p)];if(_nt){t1=_nt.type1||'';if(!t2)t2=_nt.type2||'';}}var c1=nearbyTypeColor(t1||(legendary?'龙':'一般')),c2=t2?nearbyTypeColor(t2):c1,primary=legendary?'legendary':mythical?'mythical':ultra?'ultra':boss?'boss':mega?'mega':dynamax?'dynamax':shiny?'shiny':'normal';if(primary==='mythical'){c1='#ff78a9';c2='#b98cff';}else if(primary==='ultra'){c1='#00e5ff';c2='#7c3aed';}else if(primary==='boss'){c1='#ff9a3d';c2='#dc2626';}else if(primary==='mega'){c1='#58c8ff';c2='#8b5cf6';}else if(primary==='dynamax'){c1='#ff5cac';c2='#e11d48';}else if(primary==='shiny'){c1='#ffe47a';c2='#e6b800';}return {pokemon:p,name:nm,text:txt,legendary:legendary,mythical:mythical,ultra:ultra,boss:boss,mega:mega,dynamax:dynamax,shiny:shiny,type1:t1,type2:t2,primary:primary,accent1:c1,accent2:c2,soft1:nearbyHexToRgba(c1,.28),soft2:nearbyHexToRgba(c2,.20),glow1:nearbyHexToRgba(c1,.38),glow2:nearbyHexToRgba(c2,.28)};}
 function nearbyCardPriority(raw){var m=nearbyCategoryMeta(raw),s=0;if(m.legendary)s+=700;if(m.mythical)s+=640;if(m.ultra)s+=580;if(m.boss)s+=440;if(m.mega)s+=360;if(m.dynamax)s+=300;if(m.shiny)s+=240;s+=(Number(m.pokemon&&m.pokemon.数量)||0);return s;}
 function nearbySortedKeys(obj){return Object.keys(obj||{}).map(function(k){return {key:k,score:nearbyCardPriority(obj[k])};}).sort(function(a,b){return b.score-a.score;}).map(function(x){return x.key;});}
 function nearbyMarkHTML(kind,label,text,style){return '<span class="nb-mark '+kind+'"'+(style?' style="'+style+'"':'')+' title="'+esc(label)+'"><span>'+text+'</span></span>';}
@@ -4785,7 +4817,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261209b';
+var PKM_DATA_REV='r20261210a';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
