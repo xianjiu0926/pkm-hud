@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.9';
+var PK_VER='6.1.10';
 /*PK_NOTICE_BEGIN
-v6.1.9 更新：
-· 附近宝可梦的神兽/异兽/幻兽判定加上按图标名（英文名）识别：中文名写错、写成旧译名、或用繁体，也能认出来；普通、闪光的宝可梦照样走这套判定
+v6.1.10 更新：
+· 完善附近宝可梦神兽/异兽/幻兽的识别与渲染边界：兼容带参数/编码 URL、.webp/.jpg、下划线及无连字符加后缀图标名、纯繁体与中文 Mega/超级/异色名，拦截 data:/pkidb: 与原型链误判，并同步刷新已打开的附近列表页及神兽异步属性配色
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -3921,51 +3921,58 @@ function resolveNearbyTypes(scope){
     nearbyFetchTypes(name,en,cn,function(t1,t2){
       if(!t1&&!t2){if(el.parentNode)el.parentNode.removeChild(el);return;}
       el.innerHTML=nearbyTypeChipsHTML(t1,t2);
-      var card=el.closest?el.closest('.nb-primary-normal'):null;
+      var card=el.closest?el.closest('.nb-primary-normal,.nb-primary-legendary'):null;
       if(card){
-        var c1=nearbyTypeColor(t1||'一般'),c2=t2?nearbyTypeColor(t2):c1;
+        var isLeg=card.classList&&card.classList.contains('nb-primary-legendary');
+        var c1=nearbyTypeColor(t1||(isLeg?'龙':'一般')),c2=t2?nearbyTypeColor(t2):c1,g1=nearbyHexToRgba(c1,.38);
         card.style.setProperty('--nb-accent1',c1);card.style.setProperty('--nb-accent2',c2);
         card.style.setProperty('--nb-soft1',nearbyHexToRgba(c1,.28));card.style.setProperty('--nb-soft2',nearbyHexToRgba(c2,.20));
-        card.style.setProperty('--nb-glow1',nearbyHexToRgba(c1,.38));card.style.setProperty('--nb-glow2',nearbyHexToRgba(c2,.28));
+        card.style.setProperty('--nb-glow1',g1);card.style.setProperty('--nb-glow2',nearbyHexToRgba(c2,.28));
+        if(isLeg){var lp=card.querySelector('.nb-pill.legendary');if(lp){lp.style.setProperty('--nb-pill1',c1);lp.style.setProperty('--nb-pill2',c2);lp.style.setProperty('--nb-pill-soft',g1);}}
       }
     });
   })(els[i]);}
 }
-var NEARBY_SPECIAL={};
+var NEARBY_SPECIAL=Object.create(null);
 var nearbySpecialPromise=null;
 var NEARBY_SPECIAL_NORM=null;
 function nearbySpecialNormKey(s){return String(s==null?'':s).toLowerCase().replace(/[\s·・•：:（）()\-—_~～.。]/g,'');}
-function nearbySpecialIndex(){if(NEARBY_SPECIAL_NORM)return NEARBY_SPECIAL_NORM;var m={},any=false;for(var k in NEARBY_SPECIAL){var nk=nearbySpecialNormKey(k);if(nk&&!m[nk]){m[nk]=NEARBY_SPECIAL[k];any=true;}}if(any)NEARBY_SPECIAL_NORM=m;return m;}
+function nearbySpecialRawGet(k){return (k&&Object.prototype.hasOwnProperty.call(NEARBY_SPECIAL,k))?NEARBY_SPECIAL[k]:'';}
+function nearbySpecialIndex(){if(NEARBY_SPECIAL_NORM)return NEARBY_SPECIAL_NORM;var m=Object.create(null),any=false;for(var k in NEARBY_SPECIAL){if(!Object.prototype.hasOwnProperty.call(NEARBY_SPECIAL,k))continue;var nk=nearbySpecialNormKey(k);if(nk&&!m[nk]){m[nk]=NEARBY_SPECIAL[k];any=true;}}if(any)NEARBY_SPECIAL_NORM=m;return m;}
 /* 稀有分类：中文名 → 英文名 → 图标名（articuno-galar / galarian-articuno 都能认出 articuno），中文名写错不影响 */
 function nearbySlugSpecialClass(slug){
   if(!slug)return '';
-  var segs=String(slug).toLowerCase().split('-'),n=segs.length,st,len;
+  var s=String(slug).toLowerCase(),segs=s.split(/[-_\s]+/).filter(Boolean),n=segs.length,st,len,idx=nearbySpecialIndex();
   for(len=n;len>=1;len--){
     for(st=0;st+len<=n;st++){
       var key=segs.slice(st,st+len).join('-');
-      if(key&&NEARBY_SPECIAL[key])return NEARBY_SPECIAL[key];
+      if(!key)continue;
+      var hit=nearbySpecialRawGet(key)||idx[nearbySpecialNormKey(key)];
+      if(hit)return hit;
     }
   }
-  var c=nearbySpecialIndex()[nearbySpecialNormKey(slug)];
-  return c||'';
+  return idx[nearbySpecialNormKey(s)]||'';
 }
 function nearbySpecialClass(p){
   if(!p)return '';
   var keys=[];
   function add(v){v=String(v==null?'':v).trim();if(v&&keys.indexOf(v)<0)keys.push(v);}
-  try{add(nearbyNormName(p.名字));}catch(e){if(p.名字)add(p.名字);}
+  function addCn(v){var t=String(v==null?'':v).trim();if(!t)return;try{t=nearbyNormName(t);}catch(e){}add(t);var t2=t.replace(/^(?:(?:超级进化|超进化|超级|异色|mega|mage)[\s·・:：\-—_]*)+/i,'').trim();if(t2&&t2!==t){try{t2=nearbyNormName(t2);}catch(e){}add(t2);t=t2;}if(/[\u4e00-\u9fff]{2,}[\s·・\-—_]*[xyzＸＹＺｘｙｚ]$/i.test(t))add(t.replace(/[\s·・\-—_]*[xyzＸＹＺｘｙｚ]$/i,''));}
+  if(p.名字){addCn(p.名字);try{if(typeof t2s==='function'){var _sn=t2s(p.名字);if(_sn&&_sn!==p.名字)addCn(_sn);}}catch(e){}}
   var en=String(p.英文名||'').trim();
   if(en){try{add(nearbyEnSlug(en));}catch(e){}}
-  var icon=String(p.图标||'').trim().toLowerCase().replace(/^.*[\/\\]/,'').replace(/\.(gif|png)$/,'');
-  if(icon){try{icon=normGenderSlug(normMegaLetter(icon));}catch(e){}add(icon);}
+  var rawIcon=String(p.图标||'').trim();
+  var icon=(rawIcon&&!/^(?:data:|pkidb:|blob:)/i.test(rawIcon))?rawIcon.replace(/[?#].*$/,'').replace(/^.*[\/\\]/,''):'';
+  if(icon){try{icon=decodeURIComponent(icon);}catch(e){}icon=icon.toLowerCase().replace(/\.(gif|png|webp|jpe?g|svg)$/,'');try{icon=normGenderSlug(normMegaLetter(icon));}catch(e){}add(icon);}
+  var idx=nearbySpecialIndex();
   for(var i=0;i<keys.length;i++){
-    var k=keys[i],c=NEARBY_SPECIAL[k]||nearbySpecialIndex()[nearbySpecialNormKey(k)];
+    var k=keys[i],c=nearbySpecialRawGet(k)||idx[nearbySpecialNormKey(k)];
     if(c)return c;
-    if(/^[a-z0-9]/.test(k)){c=nearbySlugSpecialClass(k);if(c)return c;}
+    if(/[a-z]/i.test(k)){c=nearbySlugSpecialClass(k);if(c)return c;}
   }
   return '';
 }
-function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL={};NEARBY_SPECIAL_NORM=null;for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
+function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL=Object.create(null);NEARBY_SPECIAL_NORM=null;for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
 function nearbyTruthy(v){if(v===true||v===1)return true;if(v===false||v===0||v==null)return false;var s=String(v).trim().toLowerCase();if(!s)return false;if(/^(?:否|false|0|no|n|普通|非闪光|非異色|非异色)$/.test(s))return false;return /^(?:是|true|1|yes|y|闪光|異色|异色|shiny)$/.test(s)||/闪光|異色|异色|shiny/.test(s);}
 function nearbyList(v){if(v==null)return [];if(Array.isArray(v))return v.map(function(x){return String(x||'').trim();}).filter(Boolean);if(typeof v==='object')return Object.keys(v).filter(function(k){return v[k];});return String(v).split(/[\/、,，|;+；]+/).map(function(x){return x.trim();}).filter(Boolean);}
 function nearbyNormalizeEntry(raw){raw=(raw&&typeof raw==='object')?raw:{};var p=Object.assign({},raw),nm=String(p.名字||p.名称||p.name||p.species||'').trim(),en=String(p.英文名||p.EnglishName||p.englishName||p.name_en||'').trim(),types=[];[p.属性1,p.类型1].some(function(x){if(String(x||'').trim()){types.push(String(x).trim());return true;}return false;});[p.属性2,p.类型2].some(function(x){if(String(x||'').trim()&&String(x).trim()!=='无'){types.push(String(x).trim());return true;}return false;});if(!types.length){var mixed=nearbyList(p.属性||p.类型||p.types);types=mixed.slice(0,2);}var tags=[];[p.状态,p.标签,p.特征,p.稀有度,p.分类,p.形态,p.特殊形态,p.form,p.tags].forEach(function(v){nearbyList(v).forEach(function(x){if(tags.indexOf(x)<0)tags.push(x);});});p.名字=nm;p.英文名=en;p.数量=Math.max(1,parseInt(p.数量||p.count||p.数量上限||1,10)||1);p.是否闪光=nearbyTruthy(p.是否闪光!=null?p.是否闪光:(p.闪光!=null?p.闪光:p.shiny));p.状态=String(p.状态||p.status||'普通');p.图标=String(p.图标||p.图片||p.icon||p.img||'');p.属性1=types[0]||'';p.属性2=types[1]||'无';p._nearbyTags=tags;return p;}
@@ -6015,7 +6022,7 @@ function showPokemonInfo(name,ndex,back,en,form){
 var T2S_MAP={};
 var t2sReady=false;
 var t2sPromise=null;
-function ensureT2S(){if(t2sPromise)return t2sPromise;t2sPromise=hudFetch(PKM_DATA_BASE+'t2s-map.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){t2sPromise=null;return T2S_MAP;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});T2S_MAP={};for(var k in m){if(m[k])T2S_MAP[k]=String(m[k]);}t2sReady=true;try{pkmHudRenderCurrent();}catch(e){}return T2S_MAP;}).catch(function(){t2sPromise=null;return T2S_MAP;});return t2sPromise;}
+function ensureT2S(){if(t2sPromise)return t2sPromise;t2sPromise=hudFetch(PKM_DATA_BASE+'t2s-map.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){t2sPromise=null;return T2S_MAP;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});T2S_MAP={};for(var k in m){if(m[k])T2S_MAP[k]=String(m[k]);}t2sReady=true;try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}return T2S_MAP;}).catch(function(){t2sPromise=null;return T2S_MAP;});return t2sPromise;}
 function t2s(s){if(!t2sReady)return String(s||'');return String(s||'').split('').map(function(c){return T2S_MAP[c]||c;}).join('');}
 
 var abiCache={},abiLoading={};
