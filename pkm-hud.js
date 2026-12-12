@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.12';
+var PK_VER='6.1.13';
 /*PK_NOTICE_BEGIN
-v6.1.12 更新：
-· 招式数据更正：坏坏领域威力改为 90、命中改为 100（原先按第八世代文件显示为 80/95，与 52poke 现行数据一致）
+v6.1.13 更新：
+· 搭档招式数据更正：电电加速、活活气泡、麻麻电击、熊熊火爆、哗哗气场、茁茁炸弹、冰冰霜冻、亮亮风暴的威力/命中/PP 按 52poke 现行数值改正（连同上一版的坏坏领域，13 个搭档招式全部对齐）
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4824,7 +4824,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261213a';
+var PKM_DATA_REV='r20261213b';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
