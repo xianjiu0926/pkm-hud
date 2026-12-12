@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.11';
+var PK_VER='6.1.12';
 /*PK_NOTICE_BEGIN
-v6.1.11 更新：
-· 修复进化链里的几处编号错位：啃果虫使用蜜汁苹果现在正确显示为裹蜜虫、再进化为蜜集大蛇，蚊香君携带王者之证连接交换正确显示为蚊香蛙皇，铝钢龙使用复合金属正确显示为铝钢桥龙，丰蜜龙超极巨化改用自己那张图
+v6.1.12 更新：
+· 招式数据更正：坏坏领域威力改为 90、命中改为 100（原先按第八世代文件显示为 80/95，与 52poke 现行数据一致）
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -4824,7 +4824,7 @@ d.cat=t2s(cleanText(grab(/\|damagecategory=([^\n|]+)/)||grab(/\|分类=([^\n|]+)
   return d;
 }
 /* ==== GitHub 仓库数据源（特性/招式/道具效果）==== */
-var PKM_DATA_REV='r20261211a';
+var PKM_DATA_REV='r20261213a';
 var PKM_DB={abil:null,move:null,item:null,dex:null},PKM_DB_LOADING={abil:false,move:false,item:false,dex:false},PKM_DB_CBS={abil:[],move:[],item:[],dex:[]};
 function pkmDbBuildIndex(data,fields){
   var idx={};
