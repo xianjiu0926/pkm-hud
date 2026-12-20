@@ -3,10 +3,10 @@
 var WIN=(function(){try{if(window.parent&&window.parent!==window&&window.parent.document&&window.parent.document.body){return window.parent;}}catch(e){}return window;})();
 var document=WIN.document;
 /* ★★★ 发布新版只需改下面这一块：版本号 + 更新公告 ★★★ */
-var PK_VER='6.1.16';
+var PK_VER='6.1.17';
 /*PK_NOTICE_BEGIN
-v6.1.16 更新：
-· 关都地图更新（新地图 + 城镇/道路/特殊地点坐标）
+v6.1.17 更新：
+· 地图支持「主图坐标点 + 边缘子地图入口」共存模式（兼容阿罗拉纯选岛大图模式，修复子地图返回按钮动态地区名、冷启动刷新与层级地标匹配）
 PK_NOTICE_END*/
 var PK_UPDATE_URL='https://raw.githubusercontent.com/xianjiu0926/pkm-hud/main/pkm-hud.js';
 function pkVerCompare(a,b){
@@ -838,7 +838,7 @@ var css='#pkm-hud-win,#pkm-hud-inline{--frame:#7d95b5;--text:#c6d1e4;--dim:#8ba0
 '.hud-refresh-ok{color:#4ade80;font-size:1.25em;line-height:1;font-weight:800;margin-top:-0.24em}'+
 '@keyframes pkm-refresh-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}'+
 '#pkm-hud-win .trainer-frame .info-title{padding-right:28px}'+
-'.map-island-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(15,22,38,.68);border:1px solid rgba(74,222,128,.5);color:#c6d1e4;font-size:.62rem;font-weight:800;pointer-events:auto;cursor:pointer;z-index:3}'+
+'.map-island-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:2px 7px;border-radius:5px;background:rgba(15,22,38,.82);border:1px solid rgba(74,222,128,.68);color:#d8fbe5;font-size:.64rem;font-weight:800;pointer-events:auto;cursor:pointer;z-index:5;box-shadow:0 1px 6px rgba(0,0,0,.45)}'+
 '.map-island-label .il-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#4ade80;margin-right:3px;vertical-align:1px;opacity:.8}'+
 '.map-island-label.no-sub{cursor:default}'+
 '.map-island-label.hl{border-color:#fff;background:rgba(255,255,255,.14);color:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.5);animation:island-hl-pulse 1.1s ease-in-out infinite}'+
@@ -3972,7 +3972,7 @@ function nearbySpecialClass(p){
   }
   return '';
 }
-function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL=Object.create(null);NEARBY_SPECIAL_NORM=null;for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
+function ensureNearbySpecial(){if(nearbySpecialPromise)return nearbySpecialPromise;nearbySpecialPromise=hudFetch(PKM_DATA_BASE+'nearby-special.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){nearbySpecialPromise=null;return NEARBY_SPECIAL;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});NEARBY_SPECIAL=Object.create(null);NEARBY_SPECIAL_NORM=null;for(var k in m){if(m[k])NEARBY_SPECIAL[k]=String(m[k]);}try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}refreshOpenMapPageIfNeeded(!activeMap||(MAPS[0]&&activeMap===MAPS[0].name&&alolaIsland<0));return NEARBY_SPECIAL;}).catch(function(){nearbySpecialPromise=null;return NEARBY_SPECIAL;});return nearbySpecialPromise;}
 function nearbyTruthy(v){if(v===true||v===1)return true;if(v===false||v===0||v==null)return false;var s=String(v).trim().toLowerCase();if(!s)return false;if(/^(?:否|false|0|no|n|普通|非闪光|非異色|非异色)$/.test(s))return false;return /^(?:是|true|1|yes|y|闪光|異色|异色|shiny)$/.test(s)||/闪光|異色|异色|shiny/.test(s);}
 function nearbyList(v){if(v==null)return [];if(Array.isArray(v))return v.map(function(x){return String(x||'').trim();}).filter(Boolean);if(typeof v==='object')return Object.keys(v).filter(function(k){return v[k];});return String(v).split(/[\/、,，|;+；]+/).map(function(x){return x.trim();}).filter(Boolean);}
 function nearbyNormalizeEntry(raw){raw=(raw&&typeof raw==='object')?raw:{};var p=Object.assign({},raw),nm=String(p.名字||p.名称||p.name||p.species||'').trim(),en=String(p.英文名||p.EnglishName||p.englishName||p.name_en||'').trim(),types=[];[p.属性1,p.类型1].some(function(x){if(String(x||'').trim()){types.push(String(x).trim());return true;}return false;});[p.属性2,p.类型2].some(function(x){if(String(x||'').trim()&&String(x).trim()!=='无'){types.push(String(x).trim());return true;}return false;});if(!types.length){var mixed=nearbyList(p.属性||p.类型||p.types);types=mixed.slice(0,2);}var tags=[];[p.状态,p.标签,p.特征,p.稀有度,p.分类,p.形态,p.特殊形态,p.form,p.tags].forEach(function(v){nearbyList(v).forEach(function(x){if(tags.indexOf(x)<0)tags.push(x);});});p.名字=nm;p.英文名=en;p.数量=Math.max(1,parseInt(p.数量||p.count||p.数量上限||1,10)||1);p.是否闪光=nearbyTruthy(p.是否闪光!=null?p.是否闪光:(p.闪光!=null?p.闪光:p.shiny));p.状态=String(p.状态||p.status||'普通');p.图标=String(p.图标||p.图片||p.icon||p.img||'');p.属性1=types[0]||'';p.属性2=types[1]||'无';p._nearbyTags=tags;return p;}
@@ -4024,7 +4024,9 @@ function bagHTML(){var tabs=bagCategories().map(function(c){return '<button clas
 var MAPS_DATA=[];
 var MAPS=[];
 var mapLocationsPromise=null;
-function ensureMapLocations(){if(mapLocationsPromise)return mapLocationsPromise;mapLocationsPromise=hudFetch(PKM_DATA_BASE+'map-locations.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){mapLocationsPromise=null;return null;}var maps=(j.maps&&Array.isArray(j.maps))?j.maps:[];maps.forEach(function(m){if(m&&m.img)m.img=pkmRepoFirst(PKM_DATA_BASE+m.img);if(m&&m.islands)m.islands.forEach(function(is){if(is&&is.img)is.img=pkmRepoFirst(PKM_DATA_BASE+is.img);});});MAPS_DATA=maps;MAPS=pkmHudClone(MAPS_DATA);LOC_REGION=(j.regions&&typeof j.regions==='object')?j.regions:{};try{pkmHudRenderCurrent();}catch(e){}return MAPS_DATA;}).catch(function(){mapLocationsPromise=null;return MAPS_DATA;});return mapLocationsPromise;}
+function resolveMapImgUrl(u){if(!u||typeof u!=='string')return '';u=u.trim();if(!u)return '';if(/^(?:https?:|data:|blob:)/i.test(u))return u;return pkmRepoFirst(PKM_DATA_BASE+u.replace(/^\/+/,''));}
+function refreshOpenMapPageIfNeeded(reselectRegion){try{if(!pageOverlay||!pageOverlay.classList||!pageOverlay.classList.contains('open')||currentPageKey!=='map')return;if(reselectRegion){var _loc=(stat_data.环境&&stat_data.环境.当前地点)||'';var _reg=regionOfLocation(_loc);if(_reg&&MAPS.some(function(x){return x.name===_reg;}))activeMap=_reg;}var pb=pageOverlay.querySelector('.page-body');if(pb){pb.innerHTML=mapHTML();bindPageInteractions();hudSyncMapPopoutHeight();}}catch(e){}}
+function ensureMapLocations(){if(mapLocationsPromise)return mapLocationsPromise;mapLocationsPromise=hudFetch(PKM_DATA_BASE+'map-locations.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){mapLocationsPromise=null;return null;}var maps=(j.maps&&Array.isArray(j.maps))?j.maps:[];maps.forEach(function(m){if(!m)return;if(!m.islands&&Array.isArray(m.submaps))m.islands=m.submaps;if(m.img)m.img=resolveMapImgUrl(m.img);if(Array.isArray(m.islands))m.islands.forEach(function(is){if(is&&is.img)is.img=resolveMapImgUrl(is.img);});});var hadMaps=MAPS.length>0;MAPS_DATA=maps;MAPS=pkmHudClone(MAPS_DATA);LOC_REGION=(j.regions&&typeof j.regions==='object')?j.regions:{};try{pkmHudRenderCurrent();}catch(e){}refreshOpenMapPageIfNeeded(!hadMaps||!activeMap);return MAPS_DATA;}).catch(function(){mapLocationsPromise=null;return MAPS_DATA;});return mapLocationsPromise;}
 
 /* 地图图片直接走 URL + 浏览器 HTTP 缓存（图床返回 Cache-Control max-age=28 天），不再写入 IndexedDB，省约 30MB 空间与内存。 */
 function mapImgSrc(url){return url||'';}
@@ -4066,31 +4068,49 @@ function updateMapLabels(wrap){
     el.style.top=(y/100*sh*scale+ty)+'px';
   }
   var lbls=wrap.querySelectorAll('.map-spot-label,.map-pin-label');
-for(var j=0;j<lbls.length;j++){lbls[j].style.fontSize=mapLabelSize+'px';}
+  for(var j=0;j<lbls.length;j++){lbls[j].style.fontSize=mapLabelSize+'px';}
+  var ilbls=wrap.querySelectorAll('.map-island-label');
+  for(var k=0;k<ilbls.length;k++){ilbls[k].style.fontSize=Math.max(8,mapLabelSize+1)+'px';}
 }
-function mapAllSpots(map){
+function mapHasOwnSpots(map){
+  if(!map)return false;
+  return Boolean((map.towns&&map.towns.length)||(map.roads&&map.roads.length)||(map.specials&&map.specials.length));
+}
+function mapOwnSpots(map){
   var out=[];
+  if(!map)return out;
   var cats=[['towns','town'],['roads','road'],['specials','special']];
-  function pushList(list,cat,island){
-    if(!list)return;
+  for(var ci=0;ci<cats.length;ci++){
+    var list=map[cats[ci][0]];
+    if(!Array.isArray(list))continue;
     for(var j=0;j<list.length;j++){
       var s=list[j];
-      var o={name:s.name,x:s.x,y:s.y,cat:cat};
-      if(island){o.island=island.idx;o.islandName=island.name;}
+      if(!s||!s.name||s.x==null||s.y==null)continue;
+      var o={name:s.name,x:s.x,y:s.y,cat:cats[ci][1]};
+      if(s.alias)o.alias=s.alias;
       out.push(o);
     }
   }
-  if(map.islands){
-    for(var i=0;i<map.islands.length;i++){
-      var is=map.islands[i];
-      for(var ci=0;ci<cats.length;ci++){
-        pushList(is[cats[ci][0]],cats[ci][1],{idx:i,name:is.name});
+  return out;
+}
+function mapAllSpots(map){
+  var out=mapOwnSpots(map);
+  if(!map||!Array.isArray(map.islands)||!map.islands.length)return out;
+  var cats=[['towns','town'],['roads','road'],['specials','special']];
+  for(var i=0;i<map.islands.length;i++){
+    var is=map.islands[i];
+    if(!is)continue;
+    for(var ci=0;ci<cats.length;ci++){
+      var list=is[cats[ci][0]];
+      if(!Array.isArray(list))continue;
+      for(var j=0;j<list.length;j++){
+        var s=list[j];
+        if(!s||!s.name||s.x==null||s.y==null)continue;
+        var o={name:s.name,x:s.x,y:s.y,cat:cats[ci][1],island:i,islandName:is.name};
+        if(s.alias)o.alias=s.alias;
+        out.push(o);
       }
     }
-    return out;
-  }
-  for(var ci2=0;ci2<cats.length;ci2++){
-    pushList(map[cats[ci2][0]],cats[ci2][1],null);
   }
   return out;
 }
@@ -4127,6 +4147,74 @@ function normLocParts(s){
   }
   return out;
 }
+function spotMatchMeta(obj,isHub){
+  var parts=normLocParts(obj&&obj.name);
+  var segOnly=[];
+  if(obj&&obj.alias){
+    var al=Array.isArray(obj.alias)?obj.alias:[obj.alias];
+    for(var ai=0;ai<al.length;ai++){
+      var ap=normLocParts(al[ai]);
+      for(var aj=0;aj<ap.length;aj++){if(parts.indexOf(ap[aj])<0)parts.push(ap[aj]);}
+    }
+  }
+  if(obj&&obj.region&&isHub){
+    var rp=normLocParts(obj.region);
+    for(var ri=0;ri<rp.length;ri++){if(parts.indexOf(rp[ri])<0)parts.push(rp[ri]);}
+  }
+  for(var pi=0;pi<parts.length;pi++){
+    var p=parts[pi];
+    if(p==='7之岛'){if(segOnly.indexOf('7岛')<0)segOnly.push('7岛');}
+    else if(p==='橘子群岛'){if(segOnly.indexOf('南十字星')<0)segOnly.push('南十字星');}
+    var mIso=p.match(/^第([1-7])岛$/);
+    if(mIso){
+      var shortIso=mIso[1]+'岛';
+      if(segOnly.indexOf(shortIso)<0)segOnly.push(shortIso);
+    }
+  }
+  return {parts:parts,segOnly:segOnly};
+}
+function locSegments(loc){
+  var raw=String(loc||'').split(/[-－—·・/／|>＞\s（()）\[\]【】]+/);
+  var out=[];
+  for(var i=0;i<raw.length;i++){
+    var v=normLoc(raw[i]);
+    if(!v||/^(?:宝可梦中心|友好商店|道馆)$/.test(v))continue;
+    var stripped=v.replace(/(?:地区|地方)$/,'');
+    out.push(v);
+    if(stripped&&stripped!==v&&stripped.length>=2&&out.indexOf(stripped)<0){/* keep raw v in positional order */}
+  }
+  return out;
+}
+function segMatchesMeta(seg,meta,segs,segIdx,hasSeviiHub){
+  if(!seg||!meta)return false;
+  if(meta.parts.indexOf(seg)>=0)return true;
+  var strip=seg.replace(/(?:地区|地方)$/,'');
+  if(strip&&strip!==seg&&meta.parts.indexOf(strip)>=0)return true;
+  if(meta.segOnly.indexOf(seg)>=0){
+    if(seg==='7岛'&&meta.parts.indexOf('第7岛')>=0&&hasSeviiHub){
+      var hasPriorSevii=false;
+      for(var k=0;k<segIdx;k++){if(segs[k]==='7之岛'||segs[k]==='7岛'){hasPriorSevii=true;break;}}
+      return hasPriorSevii;
+    }
+    return true;
+  }
+  return false;
+}
+function mapOwnsRegion(map,reg){
+  if(!map||!reg)return false;
+  var nr=normLoc(reg).replace(/(?:地区|地方)$/,'');
+  if(!nr)return false;
+  if(normLoc(map.name)===nr)return true;
+  if(Array.isArray(map.islands)){
+    for(var i=0;i<map.islands.length;i++){
+      var is=map.islands[i];
+      if(!is)continue;
+      var meta=spotMatchMeta(is,true);
+      if(meta.parts.indexOf(nr)>=0||meta.segOnly.indexOf(nr)>=0)return true;
+    }
+  }
+  return false;
+}
 /* 地点名是否真的出现在 loc 里：整段包含不算数，从数字中间切开的也不算（"关都11号道路"里没有"1号道路"） */
 function locNameHit(base,sub){
   if(!base||!sub)return false;
@@ -4141,52 +4229,218 @@ function locNameHit(base,sub){
   }
   return false;
 }
+function makeIslandHubSpot(is,idx){
+  return {name:is.name,x:is.x,y:is.y,cat:'special',island:idx,islandName:is.name,isIslandHub:true};
+}
 function findSpot(map,loc){
   if(!map||!loc)return null;
   var l=normLoc(loc);
   if(!l)return null;
   var all=mapAllSpots(map);
+  var spotMetas=all.map(function(sp){return spotMatchMeta(sp,false);});
+  var islands=Array.isArray(map.islands)?map.islands:[];
+  var hubMetas=islands.map(function(is){return is?spotMatchMeta(is,true):null;});
+  var hasSeviiHub=hubMetas.some(function(hm){return hm&&hm.parts.indexOf('7之岛')>=0;});
+
+  /* 1. 整串精确命中 */
   for(var i=0;i<all.length;i++){
-    var parts=normLocParts(all[i].name);
-    if(parts.indexOf(l)>=0)return all[i];
+    if(spotMetas[i].parts.indexOf(l)>=0)return all[i];
   }
-  for(var j=0;j<all.length;j++){
-    var parts=normLocParts(all[j].name);
-    for(var p=0;p<parts.length;p++){
-      var n=parts[p];
-      if(n&&(locNameHit(l,n)||locNameHit(n,l)))return all[j];
+  for(var ii=0;ii<islands.length;ii++){
+    if(hubMetas[ii]&&(hubMetas[ii].parts.indexOf(l)>=0||hubMetas[ii].segOnly.indexOf(l)>=0)){
+      return makeIslandHubSpot(islands[ii],ii);
     }
   }
+  for(var i0=0;i0<all.length;i0++){
+    if(spotMetas[i0].segOnly.indexOf(l)>=0&&!(l==='7岛'&&spotMetas[i0].parts.indexOf('第7岛')>=0&&hasSeviiHub))return all[i0];
+  }
+
+  /* 预检查跨连字符复合地名（如 "11-12号道路关卡"）在整串中的最长正向命中 */
+  var bestCompound=null,bestCompoundLen=0;
+  for(var ci=0;ci<all.length;ci++){
+    var cparts=spotMetas[ci].parts;
+    for(var cp=0;cp<cparts.length;cp++){
+      var cn=cparts[cp];
+      if(/[-－—·・]/.test(cn)&&locNameHit(l,cn)&&cn.length>bestCompoundLen){
+        bestCompoundLen=cn.length;bestCompound=all[ci];
+      }
+    }
+  }
+
+  /* 2. 层级词段从右向左（由具体地标向所属城市/群岛回退）逐段匹配 */
+  var segs=locSegments(loc);
+  for(var si=segs.length-1;si>=0;si--){
+    var sg=segs[si];
+    for(var j=0;j<all.length;j++){
+      if(segMatchesMeta(sg,spotMetas[j],segs,si,hasSeviiHub)){
+        if(bestCompound&&bestCompoundLen>sg.length)return bestCompound;
+        return all[j];
+      }
+    }
+    var segBest=null,segBestLen=0,segBestPos=-1;
+    for(var j2=0;j2<all.length;j2++){
+      var pts2=spotMetas[j2].parts;
+      for(var p2=0;p2<pts2.length;p2++){
+        var n2=pts2[p2];
+        if(n2&&locNameHit(sg,n2)){
+          var pos2=sg.lastIndexOf(n2);
+          if(n2.length>segBestLen||(n2.length===segBestLen&&pos2>segBestPos)){
+            segBestLen=n2.length;segBestPos=pos2;segBest=all[j2];
+          }
+        }
+      }
+    }
+    if(segBest){
+      if(bestCompound&&bestCompoundLen>segBestLen)return bestCompound;
+      return segBest;
+    }
+    for(var hi=0;hi<islands.length;hi++){
+      if(islands[hi]&&segMatchesMeta(sg,hubMetas[hi],segs,si,hasSeviiHub)){
+        return makeIslandHubSpot(islands[hi],hi);
+      }
+    }
+  }
+
+  if(bestCompound)return bestCompound;
+
+  /* 3. 整串最长正向子串命中 */
+  var fullBest=null,fullBestLen=0,fullBestPos=-1;
+  for(var f=0;f<all.length;f++){
+    var fpts=spotMetas[f].parts;
+    for(var fp=0;fp<fpts.length;fp++){
+      var fn=fpts[fp];
+      if(fn&&locNameHit(l,fn)){
+        var fpos=l.lastIndexOf(fn);
+        if(fn.length>fullBestLen||(fn.length===fullBestLen&&fpos>fullBestPos)){
+          fullBestLen=fn.length;fullBestPos=fpos;fullBest=all[f];
+        }
+      }
+    }
+  }
+  if(fullBest)return fullBest;
+  for(var hk=0;hk<islands.length;hk++){
+    if(!hubMetas[hk])continue;
+    var hpts=hubMetas[hk].parts;
+    for(var hp=0;hp<hpts.length;hp++){
+      if(hpts[hp]&&locNameHit(l,hpts[hp]))return makeIslandHubSpot(islands[hk],hk);
+    }
+  }
+
+  /* 4. 反向包含兜底（仅当查询串至少2字时，优先群岛入口再取最短贴合地标） */
+  if(l.length>=2){
+    for(var hr=0;hr<islands.length;hr++){
+      if(!hubMetas[hr])continue;
+      var hrp=hubMetas[hr].parts;
+      for(var hq=0;hq<hrp.length;hq++){
+        if(hrp[hq]&&locNameHit(hrp[hq],l))return makeIslandHubSpot(islands[hr],hr);
+      }
+    }
+    var revBest=null,revBestLen=999999;
+    for(var r=0;r<all.length;r++){
+      var rpts=spotMetas[r].parts;
+      for(var rp2=0;rp2<rpts.length;rp2++){
+        var rn=rpts[rp2];
+        if(rn&&locNameHit(rn,l)&&rn.length<revBestLen){
+          revBestLen=rn.length;revBest=all[r];
+        }
+      }
+    }
+    if(revBest)return revBest;
+  }
   return null;
+}
+function resolveParentMapName(reg){
+  if(!reg)return '';
+  if(MAPS.some(function(x){return x.name===reg;}))return reg;
+  for(var i=0;i<MAPS.length;i++){
+    if(mapOwnsRegion(MAPS[i],reg))return MAPS[i].name;
+  }
+  return reg;
 }
 function regionOfLocation(loc){
   var s=String(loc||'').trim();
   if(!s)return '';
   var r=regionFromLocation(s);
-  if(r)return r;
+  if(r)return resolveParentMapName(r);
   var l=normLoc(s);
+  if(!l)return '';
+  var segs=locSegments(s);
+  /* 1. 优先检查首段是否为某张地图或其下属子地图名（如 "橘子群岛-..."、"七岛-..."、"南十字星-..."） */
+  if(segs.length){
+    var headOwners=[];
+    for(var h0=0;h0<MAPS.length;h0++){
+      if(mapOwnsRegion(MAPS[h0],segs[0]))headOwners.push(MAPS[h0].name);
+    }
+    if(headOwners.length===1)return headOwners[0];
+  }
+  /* 2. 整串精确命中 */
   var hits=[];
   for(var i=0;i<MAPS.length;i++){
-    var all=mapAllSpots(MAPS[i]);
+    var all=mapAllSpots(MAPS[i]),hitExact=false;
     for(var j=0;j<all.length;j++){
-      var parts=normLocParts(all[j].name);
-      if(parts.indexOf(l)>=0){hits.push(MAPS[i].name);break;}
+      var meta=spotMatchMeta(all[j],false);
+      if(meta.parts.indexOf(l)>=0||meta.segOnly.indexOf(l)>=0){hits.push(MAPS[i].name);hitExact=true;break;}
     }
+    if(!hitExact&&mapOwnsRegion(MAPS[i],l))hits.push(MAPS[i].name);
   }
   if(hits.length===1)return hits[0];
-  if(!hits.length){
-    var hits2=[];
-    for(var i2=0;i2<MAPS.length;i2++){
-      var all2=mapAllSpots(MAPS[i2]),matched2=false;
-      for(var j2=0;j2<all2.length&&!matched2;j2++){
-        var parts2=normLocParts(all2[j2].name);
-        for(var p2=0;p2<parts2.length;p2++){
-          var n=parts2[p2];
-          if(n&&(locNameHit(l,n)||locNameHit(n,l))){hits2.push(MAPS[i2].name);matched2=true;break;}
+
+  /* 3. 按各图最长正向命中词长消歧（解决 "宝可梦好莱坞" 6字唯一归合众 vs "好莱坞" 3字关都、"玉虹火箭队基地" 7字归关都 vs "火箭队基地" 5字城都） */
+  var bestLen=0,bestMaps=[];
+  for(var i2=0;i2<MAPS.length;i2++){
+    var m2=MAPS[i2],all2=mapAllSpots(m2),mMax=0;
+    for(var j2=0;j2<all2.length;j2++){
+      var mMeta=spotMatchMeta(all2[j2],false);
+      for(var p2=0;p2<mMeta.parts.length;p2++){
+        var n=mMeta.parts[p2];
+        if(n&&locNameHit(l,n)&&n.length>mMax)mMax=n.length;
+      }
+      for(var s2=0;s2<segs.length;s2++){
+        if(mMeta.segOnly.indexOf(segs[s2])>=0&&segs[s2].length>mMax)mMax=segs[s2].length;
+      }
+    }
+    if(Array.isArray(m2.islands)){
+      for(var k2=0;k2<m2.islands.length;k2++){
+        var isl=m2.islands[k2];
+        if(!isl)continue;
+        var iMeta=spotMatchMeta(isl,true);
+        for(var q2=0;q2<iMeta.parts.length;q2++){
+          var iname=iMeta.parts[q2];
+          if(iname&&locNameHit(l,iname)&&iname.length>mMax)mMax=iname.length;
+        }
+        for(var s3=0;s3<segs.length;s3++){
+          if(iMeta.segOnly.indexOf(segs[s3])>=0&&segs[s3].length>mMax)mMax=segs[s3].length;
         }
       }
     }
-    if(hits2.length===1)return hits2[0];
+    if(mMax>bestLen){bestLen=mMax;bestMaps=[m2.name];}
+    else if(mMax>0&&mMax===bestLen){bestMaps.push(m2.name);}
+  }
+  if(bestLen>0&&bestMaps.length===1)return bestMaps[0];
+
+  /* 4. 反向包含唯一命中兜底（至少2字） */
+  if(bestLen===0&&l.length>=2){
+    var revMaps=[];
+    for(var i3=0;i3<MAPS.length;i3++){
+      var m3=MAPS[i3],all3=mapAllSpots(m3),hitRev=false;
+      for(var j3=0;j3<all3.length&&!hitRev;j3++){
+        var pts3=spotMatchMeta(all3[j3],false).parts;
+        for(var p3=0;p3<pts3.length;p3++){
+          if(pts3[p3]&&locNameHit(pts3[p3],l)){revMaps.push(m3.name);hitRev=true;break;}
+        }
+      }
+      if(!hitRev&&Array.isArray(m3.islands)){
+        for(var k3=0;k3<m3.islands.length&&!hitRev;k3++){
+          var isl3=m3.islands[k3];
+          if(!isl3)continue;
+          var ipts3=spotMatchMeta(isl3,true).parts;
+          for(var q3=0;q3<ipts3.length;q3++){
+            if(ipts3[q3]&&locNameHit(ipts3[q3],l)){revMaps.push(m3.name);hitRev=true;break;}
+          }
+        }
+      }
+    }
+    if(revMaps.length===1)return revMaps[0];
   }
   return '';
 }
@@ -4227,23 +4481,35 @@ function mapManualControlsHTML(){
 function mapViewerFrameHTML(wrapHtml){
   return '<div class="map-viewer-frame'+(mapManualControlsOpen?' manual-open':'')+'" data-map-viewer-frame>'+wrapHtml+mapManualControlsHTML()+'</div>';
 }
-function mapWrapHTML(v,spot,loc,pinNote){
-  var all=mapAllSpots(v);
-  var curName=spot?normLoc(spot.name):'';
+function mapIslandLabelsHTML(islands,spot,showArrow){
+  if(!Array.isArray(islands)||!islands.length)return '';
+  return islands.map(function(is,i){
+    if(!is||!is.name||is.x==null||is.y==null)return '';
+    var hl=(spot&&spot.island===i);
+    var cls='map-island-label'+(hl?' hl':'')+(is.img?'':' no-sub');
+    var arrow=(showArrow&&is.img)?' ▸':'';
+    var inner='<span class="il-dot"></span>'+esc(is.name)+arrow+(hl?' 📍':'');
+    var tip=is.img?('点击进入「'+is.name+'」子地图'):(is.name+'（无子地图）');
+    return '<div class="'+cls+'" data-island="'+i+'" data-x="'+is.x+'" data-y="'+is.y+'" style="font-size:'+Math.max(8,mapLabelSize+1)+'px" title="'+esc(tip)+'">'+inner+'</div>';
+  }).join('');
+}
+function mapWrapHTML(v,spot,loc,pinNote,extraLabelsHtml,extraStatusHtml){
+  var all=mapOwnSpots(v);
+  var localSpot=(spot&&spot.island===undefined)?spot:null;
+  var curName=localSpot?normLoc(localSpot.name):'';
   var spotLabels=mapSpotLabelsHTML(all,curName);
   var wrapCls='map-wrap';
-  if(mapSpotOn){
-    wrapCls+=' show-all';
-    for(var k in mapFilter){if(mapFilter[k])wrapCls+=' show-'+k;}
-  }
+  if(mapSpotOn)wrapCls+=' show-all';
+  for(var k in mapFilter){if(Object.prototype.hasOwnProperty.call(mapFilter,k)&&mapFilter[k])wrapCls+=' show-'+k;}
   if(v.img){
     var pin='';
-    if(spot){
-      pin='<div class="map-pin-label" data-x="'+spot.x+'" data-y="'+spot.y+'">'+esc(spot.name)+'</div><div class="map-pin" data-x="'+spot.x+'" data-y="'+spot.y+'"></div>';
+    if(localSpot){
+      pin='<div class="map-pin-label" data-x="'+localSpot.x+'" data-y="'+localSpot.y+'">'+esc(localSpot.name)+'</div><div class="map-pin" data-x="'+localSpot.x+'" data-y="'+localSpot.y+'"></div>';
     }
-    var inner='<div class="'+wrapCls+'" data-mapwrap><div class="map-stage"><img class="map-img" data-src="'+esc(v.img)+'" src="'+esc(mapImgSrc(v.img))+'" draggable="false" onerror="mapImgErr(this)"></div><div class="map-labels">'+spotLabels+pin+'</div></div>';
+    var inner='<div class="'+wrapCls+'" data-mapwrap><div class="map-stage"><img class="map-img" data-src="'+esc(v.img)+'" src="'+esc(mapImgSrc(v.img))+'" draggable="false" onerror="mapImgErr(this)"></div><div class="map-labels">'+spotLabels+(extraLabelsHtml||'')+pin+'</div></div>';
     var framed=mapViewerFrameHTML(inner);
-    if(!spot)framed+='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+(pinNote||'（本图未匹配到坐标）')+'</div>';
+    if(extraStatusHtml)framed+=extraStatusHtml;
+    else if(!localSpot)framed+='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+(pinNote||'（本图未匹配到坐标）')+'</div>';
     return framed;
   }
   return '<div class="empty">该地图没配图片链接</div>';
@@ -4254,54 +4520,70 @@ function mapHTML(){
   var m=MAPS.filter(function(x){return x.name===activeMap;})[0]||MAPS[0];
   var loc=(stat_data.环境&&stat_data.环境.当前地点)||'';
   var locRegion=regionOfLocation(loc);
+  var inThisMap=(!locRegion||m.name===locRegion||mapOwnsRegion(m,locRegion));
   var tabs=MAPS.map(function(x){return '<button class="map-tab'+(x.name===m.name?' active':'')+'" data-map="'+esc(x.name)+'">'+esc(x.name)+'</button>';}).join('');
   var hint='<div class="map-zoom-hint">👁 开启地点显示 · 城镇/道路/特殊地点可组合点选 · 点击「字号」弹出滑条 · 单指/鼠标拖动 · 双指/滚轮缩放 · 右上角「🎮」可展开方向/缩放按键 · 双击复位</div>';
   var eye='<button class="map-eye'+(mapSpotOn?' on':'')+'" data-map-eye title="点击显示/隐藏地点">👁</button>';
+  var hasIslands=Boolean(Array.isArray(m.islands)&&m.islands.length);
 
-  if(m.islands){
-    if(alolaIsland<0||!m.islands[alolaIsland]||!m.islands[alolaIsland].img){
-      if(alolaIsland>=0)alolaIsland=-1;
-      var spot=null,pinNote='';
-      if(locRegion){
-        if(m.name===locRegion)spot=findSpot(m,loc);
-        else pinNote='（当前位置在'+esc(locRegion)+'，不在此图）';
-      }else{spot=findSpot(m,loc);}
-      var labels=m.islands.map(function(is,i){
-        var hl=(spot&&spot.island===i);
-        var cls='map-island-label'+(hl?' hl':'')+(is.img?'':' no-sub');
-        var inner='<span class="il-dot"></span>'+esc(is.name)+(hl?' 📍':'');
-        var tip=is.img?is.name:is.name+'（无子地图）';
-        return '<div class="'+cls+'" data-island="'+i+'" data-x="'+is.x+'" data-y="'+is.y+'" title="'+esc(tip)+'">'+inner+'</div>';
-      }).join('');
-      var inner2='';
-      if(m.img){
-        inner2=mapViewerFrameHTML('<div class="map-wrap" data-mapwrap><div class="map-stage"><img class="map-img" data-src="'+esc(m.img)+'" src="'+esc(mapImgSrc(m.img))+'" draggable="false" onerror="mapImgErr(this)"></div><div class="map-labels">'+labels+'</div></div>');
-      }else{
-        inner2='<div class="empty">该地图没配图片链接</div>';
-      }
-      var status='';
-      if(spot&&m.islands[spot.island])status='<div class="map-no-loc">📍 当前位置：'+esc(spot.name)+'（'+esc(m.islands[spot.island].name)+'）</div>';
-      else if(pinNote)status='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+pinNote+'</div>';
-      else status='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+'（大图未匹配到坐标）</div>';
-      return '<div class="map-page">'+mapToolbarHTML(tabs,'')+inner2+status+'<div class="map-zoom-hint">👆 点击岛屿进入该岛地图 · 发光的岛屿是当前所在 · 单指/鼠标拖动 · 双指/滚轮缩放 · 右上角「🎮」可展开方向/缩放按键 · 双击复位</div></div>';
-    }
+  if(hasIslands&&alolaIsland>=0&&m.islands[alolaIsland]&&m.islands[alolaIsland].img){
     var is=m.islands[alolaIsland];
     var v={name:is.name,img:is.img,towns:is.towns||[],roads:is.roads||[],specials:is.specials||[]};
     var spot2=null,pinNote2='';
-    if(locRegion){
-      if(m.name===locRegion)spot2=findSpot(v,loc);
-      else pinNote2='（当前位置在'+esc(locRegion)+'，不在此图）';
-    }else{spot2=findSpot(v,loc);}
-    var backBtn='<button class="map-back-btn" data-map-back>← 返回阿罗拉大图</button>';
+    if(inThisMap){
+      spot2=findSpot(v,loc);
+      if(!spot2){
+        var pSpot=findSpot(m,loc);
+        if(pSpot&&pSpot.island!==undefined&&pSpot.island!==alolaIsland&&m.islands[pSpot.island]){
+          pinNote2='（位于子地图「'+esc(m.islands[pSpot.island].name)+'」）';
+        }else if(pSpot&&pSpot.island===undefined){
+          pinNote2='（位于'+esc(m.name)+'主地图）';
+        }
+      }
+    }else{
+      pinNote2='（当前位置在'+esc(locRegion)+'，不在此图）';
+    }
+    var backBtn='<button class="map-back-btn" data-map-back>← 返回'+esc(m.name)+'大图</button>';
     return '<div class="map-page">'+mapToolbarHTML(tabs,backBtn+eye)+mapControlsHTML()+mapWrapHTML(v,spot2,loc,pinNote2)+hint+'</div>';
   }
 
+  if(alolaIsland>=0)alolaIsland=-1;
+
+  if(hasIslands&&!mapHasOwnSpots(m)){
+    var spot=null,pinNote='';
+    if(inThisMap)spot=findSpot(m,loc);
+    else pinNote='（当前位置在'+esc(locRegion)+'，不在此图）';
+    var labels=mapIslandLabelsHTML(m.islands,spot,false);
+    var inner2='';
+    if(m.img){
+      inner2=mapViewerFrameHTML('<div class="map-wrap" data-mapwrap><div class="map-stage"><img class="map-img" data-src="'+esc(m.img)+'" src="'+esc(mapImgSrc(m.img))+'" draggable="false" onerror="mapImgErr(this)"></div><div class="map-labels">'+labels+'</div></div>');
+    }else{
+      inner2='<div class="empty">该地图没配图片链接</div>';
+    }
+    var status='';
+    if(spot&&spot.island!==undefined&&m.islands[spot.island]){
+      var hubIs=m.islands[spot.island];
+      var sameHub=(spot.isIslandHub||normLoc(spot.name)===normLoc(hubIs.name));
+      status='<div class="map-no-loc">📍 当前位置：'+esc(spot.name)+(sameHub?'':('（'+esc(hubIs.name)+'）'))+'</div>';
+    }
+    else if(pinNote)status='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+pinNote+'</div>';
+    else status='<div class="map-no-loc">📍 当前位置：'+esc(loc||'未知')+'（大图未匹配到坐标）</div>';
+    return '<div class="map-page">'+mapToolbarHTML(tabs,'')+inner2+status+'<div class="map-zoom-hint">👆 点击岛屿进入该岛地图 · 发光的岛屿是当前所在 · 单指/鼠标拖动 · 双指/滚轮缩放 · 右上角「🎮」可展开方向/缩放按键 · 双击复位</div></div>';
+  }
+
   var spot3=null,pinNote3='';
-  if(locRegion){
-    if(m.name===locRegion)spot3=findSpot(m,loc);
-    else pinNote3='（当前位置在'+esc(locRegion)+'，不在此图）';
-  }else{spot3=findSpot(m,loc);}
-  return '<div class="map-page">'+mapToolbarHTML(tabs,eye)+mapControlsHTML()+mapWrapHTML(m,spot3,loc,pinNote3)+hint+'</div>';
+  if(inThisMap)spot3=findSpot(m,loc);
+  else pinNote3='（当前位置在'+esc(locRegion)+'，不在此图）';
+  var portalHtml=hasIslands?mapIslandLabelsHTML(m.islands,spot3,true):'';
+  var subStatusHtml='';
+  if(hasIslands&&spot3&&spot3.island!==undefined&&m.islands[spot3.island]){
+    var subIs=m.islands[spot3.island];
+    var sameSub=(spot3.isIslandHub||normLoc(spot3.name)===normLoc(subIs.name));
+    var subTail=sameSub?(subIs.img?'（点击海面发光入口可进入子地图）':''):('（位于子地图「'+esc(subIs.name)+'」'+(subIs.img?'，点击海面发光入口可进入':'')+'）');
+    subStatusHtml='<div class="map-no-loc">📍 当前位置：'+esc(spot3.name)+subTail+'</div>';
+  }
+  var hintHybrid=hasIslands?('<div class="map-zoom-hint">👆 点击绿标「▸」可进入子地图 · 👁 开启地点显示 · 城镇/道路/特殊地点可组合点选 · 点击「字号」调大小 · 单指/鼠标拖动 · 双指/滚轮缩放 · 双击复位</div>'):hint;
+  return '<div class="map-page">'+mapToolbarHTML(tabs,eye)+mapControlsHTML()+mapWrapHTML(m,spot3,loc,pinNote3,portalHtml,subStatusHtml)+hintHybrid+'</div>';
 }
 function bindMapViewer(wrap){
   if(!wrap||wrap._mapViewerBound)return;
@@ -5226,8 +5508,9 @@ function regionFromLocation(loc){
     if(key.length>sfx[i].length&&key.slice(-sfx[i].length)===sfx[i]){key=key.slice(0,-sfx[i].length);break;}
   }
   for(var k in LOC_REGION){var kk=t2s(k);if(kk===key)return LOC_REGION[k];}
-  for(var k2 in LOC_REGION){if(s.indexOf(k2)>=0)return LOC_REGION[k2];}
-  return '';
+  var bestReg='',bestKeyLen=0;
+  for(var k2 in LOC_REGION){if(Object.prototype.hasOwnProperty.call(LOC_REGION,k2)&&k2&&s.indexOf(k2)>=0&&k2.length>bestKeyLen){bestKeyLen=k2.length;bestReg=LOC_REGION[k2];}}
+  return bestReg;
 }
 var dexFilter='all';
 var dexRegion='全国';
@@ -6022,7 +6305,7 @@ function showPokemonInfo(name,ndex,back,en,form){
 var T2S_MAP={};
 var t2sReady=false;
 var t2sPromise=null;
-function ensureT2S(){if(t2sPromise)return t2sPromise;t2sPromise=hudFetch(PKM_DATA_BASE+'t2s-map.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){t2sPromise=null;return T2S_MAP;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});T2S_MAP={};for(var k in m){if(m[k])T2S_MAP[k]=String(m[k]);}t2sReady=true;try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}return T2S_MAP;}).catch(function(){t2sPromise=null;return T2S_MAP;});return t2sPromise;}
+function ensureT2S(){if(t2sPromise)return t2sPromise;t2sPromise=hudFetch(PKM_DATA_BASE+'t2s-map.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||typeof j!=='object'){t2sPromise=null;return T2S_MAP;}var m=(j.data&&typeof j.data==='object'&&!Array.isArray(j.data))?j.data:(!Array.isArray(j)?j:{});T2S_MAP={};for(var k in m){if(m[k])T2S_MAP[k]=String(m[k]);}t2sReady=true;try{pkmHudRenderCurrent();}catch(e){}try{if(pageOverlay&&pageOverlay.classList.contains('open')&&pageOverlay.querySelector('.nearby-page'))openNearbyPage();}catch(e){}refreshOpenMapPageIfNeeded(!activeMap||(MAPS[0]&&activeMap===MAPS[0].name&&alolaIsland<0));return T2S_MAP;}).catch(function(){t2sPromise=null;return T2S_MAP;});return t2sPromise;}
 function t2s(s){if(!t2sReady)return String(s||'');return String(s||'').split('').map(function(c){return T2S_MAP[c]||c;}).join('');}
 
 var abiCache={},abiLoading={};
